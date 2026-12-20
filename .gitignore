@@ -1,0 +1,14 @@
+# Paylaşılan veri — git'e girmez (çıktılar üretilir, cache indirilir).
+volumes/
+
+# Ortam (sırlar). Şablonu .env.example takip edilir.
+.env
+
+# Geçici çalışma dosyaları (iş başına alt dizin, iş sonunda silinir)
+.tmp/
+
+# Editör / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp

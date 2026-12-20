@@ -1,0 +1,15 @@
+# Build context'e girmemesi gerekenler: VCS, sırlar, çalışma verisi.
+# Ekosistemin yerel derleme/bağımlılık dizinlerini de ekleyin (ör. bağımlılık
+# klasörü, derleme çıktısı, sanal ortam) — imaj kendi içinde kurar.
+.git
+.env
+volumes/
+outputs/
+*.log
+
+# Python yerel ortam ve cache — imaj kendi içinde kurar
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache

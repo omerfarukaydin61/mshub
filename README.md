@@ -1,0 +1,34 @@
+# mshub-platform
+
+**mshub — model ve servis merkezi.** Bu PC'deki ML modellerini ve servislerini herhangi
+bir klasörden tek komutla kullanmak için yerel hub. Her model kendi Docker konteynerinde,
+istek gelince açılır, bir süre sıcak kalır, boşta kapanır; tek GPU bir VRAM bütçesiyle
+paylaşılır.
+
+```bash
+mshub ls                                          # katalog: ne var, durumu, ağırlıklar
+mshub info sam3                                   # tam yardım: parametreler, örnekler
+mshub run sam3 --image foto.jpg --prompt "car"    # sonuçlar bu klasöre
+mshub open comfyui                                # arayüzü tarayıcıda aç
+mshub ps                                          # çalışanlar, kalan boşta süresi, VRAM
+```
+
+| Bileşen | Rol |
+|---|---|
+| `mshub-hub` | sürekli açık hub: katalog, derleme, yaşam döngüsü, GPU hakemliği, işler |
+| `mshub-cli` | `mshub` komutu (host aracı) |
+| `services/echo` | CPU test öğesi |
+| `services/sam3` | SAM 3 segmentasyonu |
+| `services/hunyuan3d` | Hunyuan3D-2 görüntü → 3B |
+| `services/comfyui` | mevcut ComfyUI klasörünün çalışma ortamı |
+| `mshub-docs` | belgeler — buradan başlayın: [mshub-docs/README.md](mshub-docs/README.md) |
+
+## Hızlı başlangıç
+
+```bash
+cp .env.example .env                        # host yollarını düzenle
+make build                                  # hub'ı derle + ayağa kaldır
+uv tool install --editable ./mshub-cli      # mshub komutu (Faz 3)
+```
+
+Hub: `http://127.0.0.1:7700` (yalnız localhost).

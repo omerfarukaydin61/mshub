@@ -1,0 +1,15 @@
+# YEREL GELİŞTİRME override'ı — `docker compose` bunu OTOMATİK birleştirir.
+#
+# Base (docker-compose.yml) image'lardan koşar; bu dosya her servise `build:`
+# ekleyerek kaynaktan (bileşen dizini) derlemeyi açar:
+#   docker compose up -d --build                → buradaki context'lerden build
+#   docker compose -f docker-compose.yml up -d  → bu dosyayı ATLAR, registry'den çeker
+#
+# Yalnız bir servisi kaynaktan, gerisini image'dan istiyorsan:
+#   docker compose build <servis> && docker compose up -d
+
+services:
+  hub:
+    build:
+      context: ./mshub-hub
+      dockerfile: Dockerfile

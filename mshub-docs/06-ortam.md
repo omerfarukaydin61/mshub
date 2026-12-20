@@ -1,0 +1,67 @@
+# Ortam
+
+mshub'ın çalıştığı tek host. Mutlak yollar yalnız bu belgede yazılır.
+
+## Makine
+
+| Öğe | Değer |
+|---|---|
+| İşletim sistemi | Windows 11 Pro (10.0.26200) |
+| Konteyner çalışma zamanı | Docker Desktop, engine 29.5.2, WSL2 arka ucu, Linux konteynerleri; `nvidia` runtime mevcut |
+| GPU | NVIDIA GeForce RTX 5070 Ti, 16 GB (16303 MiB), sürücü 610.88 — Blackwell, compute capability `sm_120` |
+| Host Python | 3.13 (miniconda), `uv` 0.13.1 |
+| Boş disk | C: ~1,7 TB |
+
+**GPU'nun sonucu:** `sm_120`, CUDA ≥ 12.8 için derlenmiş PyTorch ister. Daha eski imajlar
+CPU'da çalışır ya da "no kernel image" hatası verir. Sürücü 610.88'in desteklediği en yüksek
+CUDA: **13.3** (nvidia-smi "CUDA UMD Version") — CUDA 13.4/13.5 imajları bu sürücüde çalışmaz.
+
+**Sabitlenen GPU taban imajı:** `pytorch/pytorch:2.16.0-cuda13.2-cudnn9-runtime` (3,5 GB).
+Doğrulandı (2026-12-21, Spike A): `torch 2.16.0+cu132`, cihaz `(12, 0)`, arch listesinde
+`sm_120`, GPU'da matmul çalıştı. Bir öğe başka bir taban isterse (ör. bir CUDA eklentisi
+eski bir torch ister) kendi fazında gerekçesiyle sabitler.
+
+## Host yolları
+
+| Amaç | Yol | Env değişkeni |
+|---|---|---|
+| Repo (şemsiye) | `C:\Users\omerfarukaydin\mshub-platform` | `MSHUB_SRC_HOST_DIR` |
+| İş sonuçları | `C:\Users\omerfarukaydin\mshub-platform\volumes\jobs` (gitignore'da) | `MSHUB_JOBS_HOST_DIR` |
+| HF hub cache | `C:\Users\omerfarukaydin\.cache\huggingface\hub` | `MSHUB_MOUNT_HF_CACHE` |
+| ComfyUI klasörü (kod, custom node'lar, kullanıcı verisi, girdi, çıktı) | `C:\Users\omerfarukaydin\Desktop\comfy-ui\ComfyUI` | `MSHUB_MOUNT_COMFYUI_SRC` |
+| ComfyUI modelleri | `C:\Users\omerfarukaydin\Desktop\comfy-ui\ComfyUI-models` | `MSHUB_MOUNT_COMFYUI_MODELS` |
+
+`HF_HOME` / `HF_HUB_CACHE` host'ta ayarlı değil. Bu yüzden `hf download` yukarıdaki
+varsayılan cache'e yazar. Yalnız bu `hub/` klasörü (salt-okur) bağlanır. Yanında
+`token` dosyası bulunan HF home asla bağlanmaz. Öğeler `HF_HUB_OFFLINE=1` ile çalışır.
+
+**Docker API'sine verilen bind kaynağı:** Docker Desktop üç biçimi de kabul eder (2026-12-21,
+Spike B; konteyner içinden docker SDK `Mount(type="bind")` + GPU device request):
+`C:/Users/…` · `C:\Users\…` · `/run/desktop/mnt/host/c/Users/…`. mshub `.env`'de
+`C:/Users/…` biçimini kullanır.
+
+## Bugünkü Hugging Face cache (2026-12-20)
+
+- **Mevcut:** `Comfy-Org/gemma-4`, `Lightricks/LTX-2.5`,
+  `Lightricks/LTX-2.3-22b-IC-LoRA-Union-Control`, `depth-anything/Video-Depth-Anything-Small`.
+- **Boş ya da yalnız refs:** `Kijai/sam2-safetensors`, `Tongyi-MAI/Z-Image-Turbo`,
+  `google/gemma-4-E2B-it`.
+- **Yok:** SAM 3, Hunyuan3D-2. Kullanıcı bunları Faz 4 ve 6'dan önce indirir.
+
+## ComfyUI klasörü
+
+- `ComfyUI/`, `comfyanonymous/ComfyUI`'nin bir git klonudur (commit `9d1abc0`,
+  2026-12-09). İçinde bir Windows `.venv`'i var; mshub onu kullanmaz.
+- Custom node'lar: ComfyUI-KJNodes, ComfyUI-Manager, ComfyUI-VideoHelperSuite,
+  ComfyUI-segment-anything-2, comfyui_controlnet_aux.
+- `extra_model_paths.yaml`, modeller klasörünü bir Windows yoluyla gösterir. Konteyner
+  bunun yerine kendi yapılandırma dosyasını kullanır; bu dosyaya dokunulmaz.
+- `ComfyUI-workflows/` içinde `video_wan2_2_14B_animate.json` var.
+- Windows ComfyUI'si ile mshub'ınkini aynı anda çalıştırmak 8188 portunda çakışır.
+
+## Portlar
+
+| Port (127.0.0.1) | Kullanım |
+|---|---|
+| `MSHUB_HUB_PORT` (7700) | hub API'si |
+| 8188 | comfyui arayüzü |

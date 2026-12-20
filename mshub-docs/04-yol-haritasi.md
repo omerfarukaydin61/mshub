@@ -1,0 +1,269 @@
+# Yol haritası
+
+**Akış:**
+- Her faz sonunda durulur, bitti kriteri doğrulanır, "Sonuç" yazılır. Kullanıcı onay
+  verince sonraki faza geçilir.
+- İş yalnız buradaki görevlerden yapılır. Sonradan giren işler etiketlenir:
+  **Eklendi (kullanıcı isteği, karar)** ya da **Önerildi, kullanıcı kararı bekleniyor**.
+- Faz durumu burada ve [DURUM.md](DURUM.md)'de işaretlenir.
+
+**Durum işaretleri:** ⬜ başlamadı · 🟨 sürüyor · ✅ bitti
+
+| Faz | Konu | Durum |
+|---|---|---|
+| 0 | Kararlar ve iskelet | ✅ |
+| 1 | Sözleşmeler + echo öğesi | 🟨 |
+| 2 | Hub | ⬜ |
+| 3 | CLI + yürüyen iskelet | ⬜ |
+| 4 | sam3 öğesi | ⬜ |
+| 5 | comfyui öğesi | ⬜ |
+| 6 | hunyuan3d öğesi | ⬜ |
+| 7 | Ertelenmiş işler | ⬜ |
+
+---
+
+## Faz 0 — Kararlar ve iskelet
+
+**Amaç:** belgeler onaylı, şemsiye repo yerinde. Platformun iki riskli varsayımı
+kanıtlanmış: konteynerde GPU, ve Docker API'si üzerinden host yolu bind-mount'u.
+
+**Görevler**
+- [x] 00–06 ve kararlar 0001–0008 kullanıcıya sunuldu ve onaylandı.
+- [x] Şemsiye:
+      - `docker-compose.yml` (yalnız hub) ve `docker-compose.override.yml` (build);
+      - `versions.env`, `.env.example`, `.env` (gitignore'da);
+      - `Makefile`, `CLAUDE.md`, `README.md`;
+      - `.gitignore` (`.tmp/`, `volumes/` dahil);
+      - `git init -b main`.
+- [x] Bileşen kabukları: `mshub-hub`, `mshub-cli`, `services/echo`, `services/sam3`,
+      `services/hunyuan3d`, `services/comfyui`. Her birinde README (rol, env tablosu),
+      `.gitignore` ve `.dockerignore` (CLI'da `.dockerignore` yok).
+- [x] Spike A — GPU: `docker run --rm --gpus all <sabitlenmiş CUDA 12.8+ PyTorch imajı>
+      python -c "import torch; print(torch.cuda.get_device_name(0), torch.cuda.get_arch_list())"`
+      RTX 5070 Ti'yi ve `sm_120`'yi basar. İmaj etiketi [06-ortam.md](06-ortam.md)'de sabitlenir.
+- [x] Spike B — konteynerden Docker API'si:
+      - `/var/run/docker.sock` bağlı, atılacak bir Python konteyneri, `--gpus all` ve HF hub
+        cache'in host yolu olarak verilmiş bind-mount'uyla bir konteyner oluşturur;
+      - çocuk konteyner `/hf/hub`'ı listeler;
+      - kabul edilen host yolu biçimi [06-ortam.md](06-ortam.md)'ye yazılır, ve
+        [03-sozlesmeler.md](03-sozlesmeler.md#7-ortam-değişkenleri)'deki (?) kaldırılır.
+- [x] **Eklendi (Faz 2'den öne alındı; bitti kriteri `check_component` HATA'sız ister):**
+      `mshub-hub` asgari iskeleti — `uv` projesi, `GET /healthz`, test, Dockerfile;
+      `make build` ile compose'dan ayağa kalkar.
+- [x] `check_env_contract` ve `docker compose config -q` temiz.
+- [x] **Kullanıcı:** git remote kararı → şimdilik remote yok (kullanıcı kararı, 2026-12-21).
+
+**Bitti sayılma kriteri**
+- README'deki karar tablosunda 0001–0008 "kabul edildi".
+- `docker compose --env-file versions.env --env-file .env config -q` 0 ile çıkar.
+- `check_component` HATA vermez (bileşen dizinlerinde iç içe `.git` yok). Kalan
+  UYARI'ların gerekçesi Sonuç'ta yazılı.
+- Spike A ve Spike B çıktıları Sonuç'a yazılmış; oluşturdukları imaj ve konteynerler
+  kaldırılmış.
+
+**Sonuç (2026-12-21):**
+- Belgeler onaylandı; kullanıcının isteğiyle belgeler Türkçe şablon biçimine geçti, şemsiye
+  `C:\Users\omerfarukaydin\mshub-platform`'a taşındı ve öğeler `services/<ad>/` altına alındı. Kararlar 0001–0008 kabul edildi.
+- Şemsiye `scaffold.py` ile üretildi, sözleşmelere göre düzeltildi:
+  - tek `MSHUB_HUB_PORT`, yalnız `127.0.0.1`;
+  - hub'da soket, `/src:ro`, `/hf/hub:ro`, `/app/jobs`;
+  - `mshub` ağı, `container_name: mshub-hub`.
+- Öğe ve CLI kabukları elle açıldı (compose servisi değiller — kararlar/0003, 0007).
+  `git init -b main` yapıldı; commit yok.
+- Hub iskeleti: `uv run pytest` 1 test yeşil, `ruff` temiz. `make build` →
+  `curl 127.0.0.1:7700/healthz` → `{"status":"ok","version":"0.1.0"}`; port yalnız
+  `127.0.0.1:7700`; konteynerde soket, `/src`, `/hf/hub` görünüyor.
+- Spike A: `pytorch/pytorch:2.16.0-cuda13.2-cudnn9-runtime` → `torch 2.16.0+cu132`,
+  RTX 5070 Ti `(12, 0)`, `sm_120` listede, GPU matmul tamam. Sürücünün CUDA tavanı 13.3.
+- Spike B: konteyner içinden docker SDK ile GPU'lu + HF hub cache bind'lı konteyner
+  oluşturuldu. `C:/…`, `C:\…` ve `/run/desktop/mnt/host/c/…` biçimlerinin üçü de çalıştı;
+  çocuk konteyner GPU'yu ve cache'teki 8 girdiyi gördü.
+- Denetimler:
+  - `check_env_contract` temiz; `docker compose config -q` 0; `check_docs` 0 hata, 0 uyarı.
+  - `check_component`: 0 HATA, 1 UYARI — "CI işi yok". Gerekçe: henüz remote ve registry
+    yok (`ci: none`). Remote açılınca CI işi eklenir.
+- Kalıntı temizliği:
+  - spike konteynerleri `--rm` ile kalktı, `python:3.12-slim` imajı silindi (~130 MB);
+  - PyTorch taban imajı bilerek tutuldu: öğelerin sabit GPU tabanı.
+- Remote: şimdilik yok (kullanıcı kararı); CI işi remote açılınca eklenir. İlk commit `v0.0.1`.
+
+---
+
+## Faz 1 — Sözleşmeler + echo öğesi
+
+**Amaç:** manifest biçimi çalıştırılabilir hale gelir (doğrulanır, şeması aktarılır) ve
+bir öğe worker sözleşmesini gerçekler; hub gerçek bir şeye karşı yazılabilir.
+
+**Görevler**
+- [ ] `mshub-hub`'da manifest pydantic modeli (`mshub_hub/manifest.py`), süre ve
+      parametre tipi ayrıştırma. Geçerli ve geçersiz manifestler için birim testleri (mshub-hub).
+- [ ] `make schema` modelden `mshub-docs/semalar/manifest.schema.json`'u üretir;
+      [03-sozlesmeler.md](03-sozlesmeler.md) ona bağlantı verir (mshub-hub, mshub-docs).
+- [ ] `echo` öğesi (services/echo):
+      - `mshub.yaml` (CPU, `vram_gb: 0`);
+      - FastAPI worker: `/healthz` (env'den sahte yükleme gecikmesi) ve `/api/infer`
+        (parametreleri ve girdi dosyalarını zip'te döner; yavaş ve başarısız işi taklit
+        için `sleep`, `fail` parametreleri);
+      - Dockerfile, pytest.
+- [ ] `sam3`, `hunyuan3d`, `comfyui` manifest taslakları: yalnız yardım metinleri ve
+      parametreler, modelle doğrulanmış; fazlarına kadar değerler (?) işaretli (öğeler).
+
+**Bitti sayılma kriteri**
+- `mshub-hub` (manifest testleri) ve `services/echo`'da `uv run pytest` yeşil.
+- `docker build -t mshub-echo:dev services/echo` başarılı.
+- `docker run --rm -p 127.0.0.1:18000:8000 mshub-echo:dev` ile:
+  - `/healthz` önce 503, sonra 200 döner;
+  - `curl -F params='{"msg":"hi"}' -F file=@x.txt …/api/infer`, `result.json` ve `x.txt`
+    içeren bir zip döner.
+- Dört manifest de doğrulanır.
+
+**Sonuç:** —
+
+---
+
+## Faz 2 — Hub
+
+**Amaç:** hub, manifeste uyan her öğe için bütün yaşam döngüsünü yürütür; `echo` ile
+doğrulanmış.
+
+**Görevler**
+- [ ] Config modülü: [03-sozlesmeler.md §7](03-sozlesmeler.md#7-ortam-değişkenleri)'deki her env;
+      eksikse hemen hata (mshub-hub).
+- [ ] Katalog:
+      - `/src/services/*/mshub.yaml` keşfi, değişince (mtime) yeniden yükleme;
+      - `/hf/hub`'a karşı ağırlık varlık denetimi;
+      - Docker API'siyle imaj varlığı.
+- [ ] Derleyici: `/src/services/<ad>`'dan iş olarak derleme, log iş mesajına akar;
+      `--clean` öğenin adlandırılmış volume'larını siler.
+- [ ] Yaşam döngüsü:
+      - etiketler, ağ, bağlamalar (`MSHUB_MOUNT_*`'tan çözülür), env, GPU isteği ve
+        uygulamalarda yayınlanan arayüz portuyla oluşturma;
+      - `startup_timeout` içinde sağlık bekleme;
+      - durdurma/kaldırma;
+      - hub açılışında etiketli konteynerleri sahiplenme.
+- [ ] GPU hakemi: çalışan öğelerin `vram_gb`'sinden defter; `ready` modelleri LRU
+      tahliye; yetmezse tutanlarla `vram_busy`; `evict` ve `wait` seçenekleri.
+- [ ] İşler:
+      - öğe başına FIFO kuyruk (öğe başına tek çalışan iş);
+      - worker'a iletme, zip'i `/app/jobs`'ta saklama;
+      - saklama süresi temizleyicisi, iptal.
+- [ ] Boşta toplayıcı; `--keep` ezmesi hub belleğinde ve bir etikette tutulur.
+- [ ] [03-sozlesmeler.md §4](03-sozlesmeler.md#4-hub-http-apisi-cli--hub)'teki API uçları.
+- [ ] Testler:
+      - sahte Docker katmanıyla birim testleri;
+      - `echo` ile gerçek Docker'a karşı entegrasyon testleri (işaretli,
+        `make test-integration` ile koşar).
+
+**Bitti sayılma kriteri**
+- `make up` → `curl 127.0.0.1:$MSHUB_HUB_PORT/healthz` 200.
+- Entegrasyon test takımı yeşil; şu durumları kapsar:
+  - soğuk iş (derle → başlat → sonuç) ve sıcak iş;
+  - başarısız iş (`fail=true` → iş `error`, konteyner `ready` kalır);
+  - kısa süre sonra boşta durdurma;
+  - tahliye: test bütçesinin üstünde `vram_gb` taşıyan iki echo benzeri öğe;
+  - meşgulken `vram_busy`;
+  - hub yeniden başlayınca çalışan öğeyi sahiplenir;
+  - saklama süresi eski sonuçları siler.
+- Hub üzerinden sıcak `echo` işinin gidiş-dönüşü < 1 sn (ölçülmüş, Sonuç'a yazılmış).
+
+**Sonuç:** —
+
+---
+
+## Faz 3 — CLI + yürüyen iskelet
+
+**Amaç:** `mshub`, host'taki her klasörden hub'a karşı çalışır; `echo` ile uçtan uca.
+
+**Görevler**
+- [ ] `mshub-cli` paketi (`uv`, giriş noktası `mshub`):
+      [03-sozlesmeler.md §5](03-sozlesmeler.md#5-cli-yüzü-kullanıcı--cli)'teki komutlar;
+      manifestten dinamik bayraklar.
+- [ ] Çıktı açma kuralları (üzerine yazmama), çıkış kodları, `--json`.
+- [ ] `mshub docs` kataloğu tek markdown yardım belgesi olarak üretir.
+- [ ] Kurulum: `uv tool install --editable ./mshub-cli`; `MSHUB_URL` kullanıcı env'i olarak.
+- [ ] Testler: taklit hub'a (respx/httpx mock) karşı pytest; argüman kurma, hatalar,
+      açma kuralları.
+
+**Bitti sayılma kriteri**
+- Yeni bir PowerShell penceresinde, `%USERPROFILE%\Pictures` içinde:
+  - `mshub ls`, `mshub info echo` ve `mshub run echo --help` çalışır;
+  - `mshub run echo --msg hi --file .\bir.jpg` sonucu o klasöre yazar;
+  - `mshub ps`, `echo`'yu kalan boşta süresiyle gösterir;
+  - süre dolunca `mshub ps` boştur.
+- Hub durdurulmuşken `mshub ls` 3 ile çıkar ve nasıl başlatılacağını söyler.
+
+**Sonuç:** —
+
+---
+
+## Faz 4 — sam3 öğesi
+
+**Amaç:** `mshub run sam3` ile metin / kutu / nokta istemiyle görüntü segmentasyonu.
+
+**Görevler** (faz başlarken ayrıntılandırılır)
+- [ ] **Kullanıcı:** Hugging Face'te SAM 3 lisansını kabul eder ve ağırlıkları indirir
+      (`hf download facebook/sam3` (?); tam repo kimliği faz başında doğrulanır).
+- [ ] Çıkarım kütüphanesini (resmi `sam3` paketi mi `transformers` mı) güncel belgelere
+      bakarak seç; sürümleri sabitle; sözleşmeyi gerçekleyen worker.
+- [ ] Çıktılar: `result.json`, `masks/<i>.png`, `overlay.png`; `vram_gb` ölçülür.
+
+**Bitti sayılma kriteri**
+- [00-amac-ve-kapsam.md](00-amac-ve-kapsam.md#başarı-ölçütleri)'deki sam3 başarı
+  ölçütleri ölçülmüş olarak sağlanır.
+
+**Sonuç:** —
+
+---
+
+## Faz 5 — comfyui öğesi
+
+**Amaç:** `mshub open comfyui`, kullanıcının mevcut ComfyUI'sini modelleri ve custom
+node'larıyla açar ([kararlar/0008](kararlar/0008-comfyui-mevcut-klasor.md)).
+
+**Görevler** (faz başlarken ayrıntılandırılır)
+- [ ] Çalışma ortamı imajı (CUDA 12.8+ PyTorch) ve bir entrypoint. Entrypoint,
+      `mshub-comfyui-venv` volume'unda bir venv tutar:
+      - kaynak: bağlı `requirements.txt` ve her `custom_nodes/*/requirements.txt`;
+      - yalnız hash'leri değişince yeniden kurar.
+- [ ] İmajın kendi `extra_model_paths.yaml`'ı, bağlı modelleri gösterir.
+- [ ] Sağlık yoklaması, `ui.host_port: 8188`, VRAM tahmini.
+
+**Bitti sayılma kriteri**
+- [00-amac-ve-kapsam.md](00-amac-ve-kapsam.md#başarı-ölçütleri)'deki ComfyUI ölçütü sağlanır.
+- Kullanıcının `video_wan2_2_14B_animate.json` iş akışı eksik node tipi olmadan yüklenir.
+
+**Sonuç:** —
+
+---
+
+## Faz 6 — hunyuan3d öğesi
+
+**Amaç:** `mshub run hunyuan3d --image obj.png` bir GLB mesh döner.
+
+**Görevler** (faz başlarken ayrıntılandırılır)
+- [ ] **Kullanıcı:** `tencent/Hunyuan3D-2` (?) ağırlıklarını HF cache'e indirir.
+- [ ] Şekil üretimi (görüntü → dokusuz GLB), arka plan silme seçeneği.
+- [ ] Doku üretimi: `sm_120` için derlenmiş CUDA eklentileri gerektirir.
+      - Kendi bitti denetimi olan ayrı bir adım.
+      - VRAM, doku açıkken ölçülür; başka öğelerle birlikte 16 GB'a sığmayabilir.
+
+**Bitti sayılma kriteri**
+- Örnek bir görüntüden üretilen şekil GLB'si Blender'da açılır.
+- Doku adımı ya çalışır ya da gerekçesi yazılarak Faz 7'ye taşınır.
+
+**Sonuç:** —
+
+---
+
+## Faz 7 — Ertelenmiş işler
+
+Bekleyen işler havuzu; bitti kriteri yok. Bir iş yapılmadan önce gerçek bir faza taşınır.
+
+- SAM 3 video segmentasyonu / takibi.
+- HF cache'te zaten olanlardan yeni öğeler (Z-Image-Turbo, Video-Depth-Anything,
+  Gemma 4, LTX).
+- Hub'ı açan bir MCP sunucusu; Claude öğeleri araç olarak çağırabilsin.
+- Hub için küçük web paneli (katalog, ps, loglar).
+- Git remote + bileşen başı CI işi (`hub/v*` tag'inde imaj yayını) — remote açılınca.
+- Manifest tahminleri yerine ölçülen VRAM (konteyner başına `nvidia-smi` dağılımı).
+- Hub çalışmıyorsa CLI'ın onu kendisinin başlatması.
