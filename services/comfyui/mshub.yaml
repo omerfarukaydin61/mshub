@@ -1,15 +1,19 @@
 # mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1
-# TASLAK (Faz 1). (?) işaretli değerler Faz 5'te doğrulanır. Karar: kararlar/0008.
+# Karar: kararlar/0008. Süreler ve VRAM Faz 5'te ölçüldü (04-yol-haritasi.md).
 name: comfyui
 kind: app
 version: 0.1.0
 title: ComfyUI — düğüm tabanlı görüntü/video iş akışları
 summary: Masaüstündeki mevcut ComfyUI kurulumunu modelleri ve custom node'larıyla açar.
 description: |
-  Kullanıcının mevcut ComfyUI klasörü (kod, custom node'lar, iş akışları, çıktılar)
-  konteynere bağlanır; imaj yalnız CUDA/PyTorch çalışma ortamını verir. Python
-  bağımlılıkları kalıcı bir volume'da tutulur ve yalnız requirements değişince yeniden
-  kurulur; bir node ekledikten sonraki ilk açılış bu yüzden yavaş olabilir.
+  Kullanıcının mevcut ComfyUI klasörü (kod, custom node'lar, çıktılar) okuma-yazma,
+  modeller ve iş akışları klasörleri salt-okur bağlanır; imaj yalnız CUDA/PyTorch çalışma
+  ortamını verir (torch 2.11.0+cu130). Python bağımlılıkları kalıcı bir volume'da tutulur
+  ve yalnız requirements değişince yeniden kurulur: ilk açılış ~3 dk, sonrakiler ~20 sn.
+  Bir node ekledikten sonraki açılış da bu yüzden yavaş olabilir.
+
+  İş akışları klasörü arayüzün iş akışı listesinde `ComfyUI-workflows/` altında görünür;
+  orası salt-okurdur, yeni iş akışları listenin köküne kaydedilir.
 
   Arayüz: http://127.0.0.1:8188 — `mshub open comfyui` tarayıcıda açar, `mshub stop comfyui`
   kapatır. Uygulamalar boşta kendiliğinden kapanmaz.
@@ -18,9 +22,9 @@ description: |
 tags: [image, video, workflow, ui]
 
 gpu: true
-vram_gb: 14                # (?) Faz 5'te ölçülür; iş akışına göre değişir
+vram_gb: 14                # Wan 2.2 Animate 14B fp8 iş akışı; ComfyUI boşta ~0,3 GB tutar
 port: 8188
-startup_timeout: 15m       # ilk açılışta pip kurulumu sürer (?)
+startup_timeout: 15m       # ilk açılış (pip kurulumu) ölçüldü: ~3 dk; yavaş ağa pay
 
 mounts:
   - name: comfyui_src
@@ -28,6 +32,9 @@ mounts:
     mode: rw
   - name: comfyui_models
     target: /models
+    mode: ro
+  - name: comfyui_workflows
+    target: /opt/ComfyUI/user/default/workflows/ComfyUI-workflows
     mode: ro
   - volume: mshub-comfyui-venv
     target: /venv

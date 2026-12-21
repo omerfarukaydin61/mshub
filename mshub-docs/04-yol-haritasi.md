@@ -16,8 +16,8 @@
 | 2 | Hub | ✅ |
 | 3 | CLI + yürüyen iskelet | ✅ |
 | 4 | sam3 öğesi | ✅ |
-| 5 | comfyui öğesi | 🟨 |
-| 6 | hunyuan3d öğesi | ⬜ |
+| 5 | comfyui öğesi | ✅ |
+| 6 | hunyuan3d öğesi | 🟨 |
 | 7 | Ertelenmiş işler | ⬜ |
 
 ---
@@ -360,19 +360,70 @@ doğrulanmış.
 **Amaç:** `mshub open comfyui`, kullanıcının mevcut ComfyUI'sini modelleri ve custom
 node'larıyla açar ([kararlar/0008](kararlar/0008-comfyui-mevcut-klasor.md)).
 
-**Görevler** (faz başlarken ayrıntılandırılır)
-- [ ] Çalışma ortamı imajı (CUDA 12.8+ PyTorch) ve bir entrypoint. Entrypoint,
-      `mshub-comfyui-venv` volume'unda bir venv tutar:
+**Görevler**
+- [x] Klasör incelendi (2026-12-21):
+      - ComfyUI `9d1abc0`, Windows venv'i torch 2.11.0+cu128 / Python 3.12;
+      - 5 custom node; `segment-anything-2` ve `controlnet_aux` `torch.jit.script`
+        kullanıyor, torch 2.16'da kırılır;
+      - iş akışının node tipleri yalnız kurulu paketlerden (core, KJNodes,
+        controlnet_aux, segment-anything-2).
+- [x] Çalışma ortamı imajı:
+      - `python:3.12` + torch 2.11.0/torchvision 0.26.0/torchaudio 2.11.0 cu130 (kullanıcının
+        Windows'taki sürümü, CUDA 13 derlemesi; ortak 2.16 tabanı değil; 06'ya yazıldı);
+      - sistem paketleri: git (Manager), ffmpeg (VideoHelperSuite), libgl1 +
+        libglib2.0-0 (opencv).
+- [x] Entrypoint (`mshub-comfyui-venv` volume'unda venv):
+      - `--system-site-packages`; torch imajdan, kısıt dosyasıyla sabit;
       - kaynak: bağlı `requirements.txt` ve her `custom_nodes/*/requirements.txt`;
-      - yalnız hash'leri değişince yeniden kurar.
-- [ ] İmajın kendi `extra_model_paths.yaml`'ı, bağlı modelleri gösterir.
-- [ ] Sağlık yoklaması, `ui.host_port: 8188`, VRAM tahmini.
+      - **pip** ile kurar: uv, sistem site-packages'ı kurulu saymaz, torch'u yeniden
+        indirirdi;
+      - yalnız hash değişince yeniden kurar.
+- [x] İmajın kendi `extra_model_paths.yaml`'ı: bağlı modeller klasörü (`/models`), ComfyUI'nin
+      standart klasör adlarıyla.
+- [x] İş akışları klasörü salt-okur bağlanır (`MSHUB_MOUNT_COMFYUI_WORKFLOWS` →
+      `user/default/workflows/ComfyUI-workflows`) — kullanıcı istedi (2026-12-21).
+- [x] Manifest: sağlık yoklaması, `ui.host_port: 8188`, `startup_timeout`, `vram_gb`.
+- [x] Canlı ölçüm:
+      - ilk açılış (pip kurulumu dahil) ve sonraki açılışlar;
+      - iş akışının node tiplerinin hepsi `/object_info`'da;
+      - Windows klasöründe ComfyUI'nin kendi yazdıkları dışında değişiklik olmaması
+        (`git status`).
 
 **Bitti sayılma kriteri**
 - [00-amac-ve-kapsam.md](00-amac-ve-kapsam.md#başarı-ölçütleri)'deki ComfyUI ölçütü sağlanır.
 - Kullanıcının `video_wan2_2_14B_animate.json` iş akışı eksik node tipi olmadan yüklenir.
 
-**Sonuç:** —
+**Sonuç:** (2026-12-21) Bitti kriterlerinin hepsi sağlandı.
+- `services/comfyui`: `Dockerfile`, `requirements-image.txt`, `entrypoint.py`,
+  `extra_model_paths.yaml`, manifest, README. İmaj 8,76 GB; içinde ComfyUI kodu yok.
+- torch derlemesi: önce cu128 (Windows venv'iyle aynı) denendi, iki sebeple cu130'a geçildi:
+  - `controlnet_aux`'un kurduğu onnxruntime-gpu 1.32 CUDA 13 ister; cu128'de
+    `libcublasLt.so.13` bulunamadı ve DWPose sessizce CPU'ya düştü. cu130'da CUDA oturumu
+    açılıyor (torch önce yüklenince kütüphaneleri ondan bulur);
+  - ComfyUI `sm_120`'de CUDA < 13 için "performans çok kötü" uyarısı veriyordu; kalktı.
+- Canlı ölçüm (`mshub open comfyui --no-browser`):
+  - ilk açılış, venv boş (`mshub build comfyui --clean` sonrası): **172–176 sn**
+    (pip kurulumu ~4,7 GB venv);
+  - sonraki açılışlar: **17–23 sn**; zaten açıkken `open` 0,4 sn;
+  - requirements değişince (cu128 → cu130) yeniden kurulum: 21 sn;
+  - `/object_info` 1502 node tipi; `video_wan2_2_14B_animate.json`'un 36 tipinin hiçbiri
+    eksik değil; arayüz `200`; bf16 matmul GPU'da çalışıyor;
+  - Windows klasörü: `git status` temiz; değişenler yalnız ComfyUI'nin kendi yazdıkları
+    (`temp/`, `user/comfyui_8188.log`, `user/__manager/cache/`) ve iş akışları bağının
+    boş bağlama noktası `user/default/workflows/ComfyUI-workflows/`;
+  - VRAM: boşta ~0,3 GB (CUDA bağlamı). Wan 14B iş akışı koşturulmadı (girdi videosu ve
+    dakikalar süren üretim gerekir); `vram_gb: 14` modelin boyutundan.
+- Bulunan ve çözülen: değişiklik yokken de `mshub build comfyui` zaman zaman pip katmanını
+  yeniden derliyordu (4–8 dk; apt katmanı cache'ten geliyordu). Hub'ın kodu sebep değildi:
+  aynı komut hub'da da elle de bazen cache'ten geliyor, bazen gelmiyordu. Sebep Docker
+  Desktop'ın derleme cache'i sınırıydı (`builder.gc.defaultKeepStorage: 20GB`): silinebilir
+  kısım ~13,7 GB iken her yeni 7,8 GB'lık pip kaydı onu 20 GB'ın üstüne çıkarıyor, GC bir pip
+  kaydını silip 19,76 GB'a iniyordu. Motor logu GC'yi yazmadığından doğrudan log kanıtı yok.
+  Kullanıcı onayıyla sınır 150 GB'a çıkarıldı (06); Docker Desktop yeniden başladı, aynı
+  konteynerler geri geldi; derleme cache'ten 5 sn.
+- İlk derleme 21 dk sürdü; çoğu yavaş Debian aynasından apt indirmesi.
+- Faz 5 commit'i `v0.0.6`; kullanıcı Faz 6'yı onayladı, kapsam: önce şekil, sonra doku
+  denemesi (2026-12-21).
 
 ---
 
@@ -381,7 +432,10 @@ node'larıyla açar ([kararlar/0008](kararlar/0008-comfyui-mevcut-klasor.md)).
 **Amaç:** `mshub run hunyuan3d --image obj.png` bir GLB mesh döner.
 
 **Görevler** (faz başlarken ayrıntılandırılır)
-- [ ] **Kullanıcı:** `tencent/Hunyuan3D-2` (?) ağırlıklarını HF cache'e indirir.
+- [x] **Kullanıcı:** ağırlıklar HF cache'te (2026-12-21): `tencent/Hunyuan3D-2.1` tam (30 dosya,
+      14,9 GB; yarım indirme artıkları silindi). `tencent/Hunyuan3D-2` de iniyor.
+- [ ] Sürüm seçimi → karar kaydı. Resmi belgelere göre 2.1: şekil 10 GB, doku 21 GB VRAM;
+      kart 16 GB. 2.0 ile karşılaştırılır; şekil ve doku için ayrı seçilebilir.
 - [ ] Şekil üretimi (görüntü → dokusuz GLB), arka plan silme seçeneği.
 - [ ] Doku üretimi: `sm_120` için derlenmiş CUDA eklentileri gerektirir.
       - Kendi bitti denetimi olan ayrı bir adım.
@@ -408,3 +462,5 @@ Bekleyen işler havuzu; bitti kriteri yok. Bir iş yapılmadan önce gerçek bir
 - Git remote + bileşen başı CI işi (`hub/v*` tag'inde imaj yayını) — remote açılınca.
 - Manifest tahminleri yerine ölçülen VRAM (konteyner başına `nvidia-smi` dağılımı).
 - Hub çalışmıyorsa CLI'ın onu kendisinin başlatması.
+- comfyui'nin `vram_gb: 14` değerini Wan 2.2 Animate iş akışını gerçekten çalıştırarak
+  ölçmek (Faz 5'te koşturulmadı; kullanıcı şimdilik kullanmayacak, 2026-12-21).

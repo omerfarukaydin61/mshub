@@ -1,0 +1,9 @@
+# İmajın sistem Python'una kurulan, sürümü sabit paketler (kararlar/0008).
+# torch 2.11.0, kullanıcının Windows'taki ComfyUI venv'iyle aynı sürüm. CUDA 13.0 derlemesi:
+# onnxruntime-gpu 1.32 CUDA 13 kütüphanelerini ister (DWPose), ComfyUI sm_120'de
+# CUDA < 13 için yavaşlık uyarısı verir. Ortak 2.16 tabanı kullanılmaz:
+# segment-anything-2 ve controlnet_aux torch.jit.script kullanıyor, 2.16'da kaldırıldı (06-ortam).
+--index-url https://download.pytorch.org/whl/cu130
+torch==2.11.0+cu130
+torchvision==0.26.0+cu130
+torchaudio==2.11.0+cu130

@@ -63,7 +63,8 @@ boş kalır.
     yükü **< 1 sn**.
 - Boşta kalma süresi dolunca model konteyneri kalkar ve VRAM'i boşalır (`nvidia-smi`).
 - `mshub open comfyui`, kullanıcının modelleri ve custom node'larıyla ComfyUI arayüzünü
-  gösterir: ilk derlemeden sonra **3 dk**, sonraki açılışlarda **< 60 sn** içinde.
+  gösterir: ilk derlemeden sonra **3 dk**, sonraki açılışlarda **< 60 sn** içinde
+  (Faz 5'te ölçüldü: ilk 172–176 sn, sonraki 17–23 sn).
 - `hunyuan3d` boştayken ve ikisi birlikte sığmıyorken `sam3` çalıştırılırsa:
   - `hunyuan3d` otomatik durdurulur ve `sam3` çalışır;
   - VRAM'i bir uygulama tutuyorsa CLI onu kapatmaz; durumu bildirir ve `--evict` ister.

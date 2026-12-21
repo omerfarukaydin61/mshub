@@ -1,0 +1,33 @@
+# mshub comfyui — bağlı modeller klasörü (MSHUB_MOUNT_COMFYUI_MODELS → /models).
+# ComfyUI'nin standart klasör adları; olmayan klasörler yok sayılır. Kullanıcının ComfyUI
+# klasöründeki Windows extra_model_paths.yaml'ına dokunulmaz (kararlar/0008).
+mshub_models:
+  base_path: /models
+  checkpoints: checkpoints
+  loras: loras
+  vae: vae
+  text_encoders: |
+    text_encoders
+    clip
+  diffusion_models: |
+    diffusion_models
+    unet
+  clip_vision: clip_vision
+  style_models: style_models
+  embeddings: embeddings
+  diffusers: diffusers
+  vae_approx: vae_approx
+  controlnet: controlnet
+  gligen: gligen
+  upscale_models: upscale_models
+  latent_upscale_models: latent_upscale_models
+  hypernetworks: hypernetworks
+  photomaker: photomaker
+  classifiers: classifiers
+  model_patches: model_patches
+  audio_encoders: audio_encoders
+  background_removal: background_removal
+  frame_interpolation: frame_interpolation
+  geometry_estimation: geometry_estimation
+  optical_flow: optical_flow
+  detection: detection

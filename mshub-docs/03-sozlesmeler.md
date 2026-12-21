@@ -120,7 +120,8 @@ Kurallar:
 
 ## 3. Uygulama sözleşmesi (hub → uygulama öğesi)
 
-- Arayüzünü `0.0.0.0:<port>`'ta sunar; hub onu `127.0.0.1:<ui.host_port>`'a yayınlar.
+- Arayüzünü `0.0.0.0:${MSHUB_WORKER_PORT}`'ta sunar (hub bunu manifestteki `port`'a
+  ayarlar); hub onu `127.0.0.1:<ui.host_port>`'a yayınlar.
 - Sağlık: konteyner portunda `GET <ui.path>` `200` döner (hub `startup_timeout` dolana
   kadar yoklar).
 - İş yok; hub sağlık yoklaması dışında istek göndermez.
@@ -231,6 +232,7 @@ tam liste `.env.example`'da.
 | `MSHUB_MOUNT_HF_CACHE` | hub → öğeler; compose → hub `/hf/hub` (ro) | HF hub cache'in host yolu (`…/huggingface/hub`). HF home değil; token dosyası asla bağlanmaz |
 | `MSHUB_MOUNT_COMFYUI_SRC` | hub → comfyui | ComfyUI klasörü (kod, custom node'lar, `user/`, `input/`, `output/`) |
 | `MSHUB_MOUNT_COMFYUI_MODELS` | hub → comfyui | ComfyUI modeller klasörü |
+| `MSHUB_MOUNT_COMFYUI_WORKFLOWS` | hub → comfyui | ComfyUI iş akışları klasörü (salt-okur) |
 | `MSHUB_URL` | CLI (host env) | hub taban adresi |
 
 `MSHUB_MOUNT_*`'taki host yollarını hub, Docker API'sine olduğu gibi bind kaynağı olarak

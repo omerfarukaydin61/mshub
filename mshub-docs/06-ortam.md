@@ -24,10 +24,17 @@ eski bir torch ister) kendi fazında gerekçesiyle sabitler. Böyle sabitleyen �
 | Öğe | Torch | Gerekçe |
 |---|---|---|
 | `sam3` | 2.10.0+cu128 (uv, PyTorch cu128 index'i; `python:3.12` uv imajı) | `sam3`, torch 2.16'da kaldırılan `torch.jit.script`'i kullanır; Meta'nın denediği sürüm ([kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)) |
+| `comfyui` | 2.11.0+cu130 (pip, `python:3.12-slim-trixie`) | kullanıcının Windows venv'iyle aynı sürüm; `segment-anything-2` ve `controlnet_aux` `torch.jit.script` kullanıyor; onnxruntime-gpu 1.32 CUDA 13 ister ([kararlar/0008](kararlar/0008-comfyui-mevcut-klasor.md)) |
 
 **Hub imajındaki docker CLI:** `docker:29.5.2-cli`'dan kopyalanan `docker` + `docker-buildx`
 (buildx v0.34.1). Sürüm, Docker Desktop motoruna eşit tutulur; Docker Desktop
 güncellenince `mshub-hub/Dockerfile`'daki etiket de güncellenir.
+
+**Derleme cache'i sınırı:** `~/.docker/daemon.json` → `builder.gc.defaultKeepStorage: 150GB`
+(2026-12-21, kullanıcı onayıyla; Docker Desktop varsayılanı 20GB). Varsayılan sınırda GC,
+comfyui'nin 7,8 GB'lık pip katmanını siliyor ve değişmemiş imaj 4–8 dk yeniden derleniyordu
+(Faz 5). Doğrulama: `docker buildx inspect default` → `Reserved Space: 150GiB`. Ayar
+Docker Desktop → Settings → Docker Engine'de durur; değişince motor yeniden başlar.
 
 **Host'taki `mshub` komutu:** `uv tool install --editable ./mshub-cli` →
 `C:\Users\omerfarukaydin\.local\bin\mshub.exe` (uv'nin yönettiği Python 3.12). Editable
@@ -44,6 +51,7 @@ env'idir (`setx`); yeni açılan terminaller görür.
 | HF hub cache | `C:\Users\omerfarukaydin\.cache\huggingface\hub` | `MSHUB_MOUNT_HF_CACHE` |
 | ComfyUI klasörü (kod, custom node'lar, kullanıcı verisi, girdi, çıktı) | `C:\Users\omerfarukaydin\Desktop\comfy-ui\ComfyUI` | `MSHUB_MOUNT_COMFYUI_SRC` |
 | ComfyUI modelleri | `C:\Users\omerfarukaydin\Desktop\comfy-ui\ComfyUI-models` | `MSHUB_MOUNT_COMFYUI_MODELS` |
+| ComfyUI iş akışları | `C:\Users\omerfarukaydin\Desktop\comfy-ui\ComfyUI-workflows` | `MSHUB_MOUNT_COMFYUI_WORKFLOWS` |
 
 `HF_HOME` / `HF_HUB_CACHE` host'ta ayarlı değil. Bu yüzden `hf download` yukarıdaki
 varsayılan cache'e yazar. Yalnız bu `hub/` klasörü (salt-okur) bağlanır. Yanında

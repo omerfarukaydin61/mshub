@@ -50,8 +50,8 @@ Hepsi `docker-compose.yml`'den gelir; varsayılan yoktur, eksikse hub açılmaz.
 | `MSHUB_NETWORK` | `mshub` | hub ve öğelerin docker ağı |
 | `MSHUB_MOUNT_<AD>` | `MSHUB_MOUNT_HF_CACHE=C:/Users/<kullanici>/.cache/huggingface/hub` | manifestteki `name: <ad>` bağlamasının host yolu; Docker'a bind kaynağı olarak gider |
 
-Compose bugün üç bağlama verir: `MSHUB_MOUNT_HF_CACHE`, `MSHUB_MOUNT_COMFYUI_SRC`,
-`MSHUB_MOUNT_COMFYUI_MODELS`. Hub `MSHUB_MOUNT_` önekli her env'i okur; yeni bir bağlama
+Compose bugün dört bağlama verir: `MSHUB_MOUNT_HF_CACHE`, `MSHUB_MOUNT_COMFYUI_SRC`,
+`MSHUB_MOUNT_COMFYUI_MODELS`, `MSHUB_MOUNT_COMFYUI_WORKFLOWS`. Hub `MSHUB_MOUNT_` önekli her env'i okur; yeni bir bağlama
 `.env.example` + `docker-compose.yml`'e eklenir, hub kodu değişmez.
 
 ## Uçlar

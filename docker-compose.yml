@@ -38,6 +38,8 @@ services:
       - MSHUB_MOUNT_COMFYUI_SRC=${MSHUB_MOUNT_COMFYUI_SRC:?.env'e ekleyin}
       # ComfyUI modeller klasörü
       - MSHUB_MOUNT_COMFYUI_MODELS=${MSHUB_MOUNT_COMFYUI_MODELS:?.env'e ekleyin}
+      # ComfyUI iş akışları klasörü
+      - MSHUB_MOUNT_COMFYUI_WORKFLOWS=${MSHUB_MOUNT_COMFYUI_WORKFLOWS:?.env'e ekleyin}
     volumes:
       - ${MSHUB_JOBS_HOST_DIR:?.env'e ekleyin}:/app/jobs
       # Docker'ı yöneten tek süreç hub'dır (kararlar/0002) — soket root'a denk yetki

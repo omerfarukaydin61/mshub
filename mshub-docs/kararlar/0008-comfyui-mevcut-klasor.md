@@ -17,16 +17,26 @@ kullanıyor. Seçenekler:
 ## Karar
 
 - `mshub-comfyui` imajı (`services/comfyui`):
-  - sabitlenmiş CUDA 12.8+ PyTorch tabanı;
-  - ComfyUI node'larının sık ihtiyaç duyduğu sistem kütüphaneleri;
+  - `python:3.12` + torch 2.11.0 / torchvision 0.26.0 / torchaudio 2.11.0, CUDA 13.0 derlemesi
+    (cu130). Sürüm, kullanıcının Windows venv'inde çalışan sürümdür. CUDA 13 derlemesi iki
+    sebeple seçildi: `controlnet_aux`'un kurduğu onnxruntime-gpu 1.32 CUDA 13 kütüphanelerini
+    ister (cu128'de DWPose sessizce CPU'ya düştü); ComfyUI `sm_120`'de CUDA < 13 için yavaşlık
+    uyarısı verir. Ortak 2.16 tabanı değil: `segment-anything-2` ve `controlnet_aux` 2.16'da
+    kaldırılan `torch.jit.script`'i kullanıyor;
+  - ComfyUI node'larının sık ihtiyaç duyduğu sistem kütüphaneleri (git, ffmpeg, libgl1,
+    libglib2.0-0);
   - içinde ComfyUI kodu yok.
 - ComfyUI klasörü okuma-yazma bağlanır (`MSHUB_MOUNT_COMFYUI_SRC`). Böylece ComfyUI-Manager
   node kurabilir ve çıktılar bugünkü yerlerine düşer. Modeller klasörü salt-okur bağlanır
-  (`MSHUB_MOUNT_COMFYUI_MODELS`).
+  (`MSHUB_MOUNT_COMFYUI_MODELS`). İş akışları klasörü de salt-okur bağlanır
+  (`MSHUB_MOUNT_COMFYUI_WORKFLOWS`): `user/default/workflows/ComfyUI-workflows` olarak arayüzün
+  iş akışı listesinde görünür; yeni iş akışları yine `user/default/workflows`'a kaydedilir.
 - Entrypoint `mshub-comfyui-venv` adlı volume'da bir venv tutar:
-  - `--system-site-packages` ile; torch imajdan gelir;
-  - ComfyUI'nin ve her custom node'un `requirements.txt`'sini yalnız içerik hash'i
-    değişince kurar.
+  - `--system-site-packages` ile; torch imajdan gelir, bir kısıt dosyası onu sabitler;
+  - ComfyUI'nin ve her etkin custom node'un `requirements.txt`'sini yalnız içerik hash'i
+    değişince kurar;
+  - kurulum **pip** iledir: uv, sistem site-packages'ı kurulu saymaz ve torch'u venv'e
+    yeniden indirirdi.
 - İmajın kendi `extra_model_paths.yaml`'ı (`--extra-model-paths-config` ile verilir)
   bağlı modelleri gösterir. Klasördeki Windows dosyasına dokunulmaz.
 - Klasördeki `.venv` yok sayılır. `PYTHONDONTWRITEBYTECODE=1`, kullanıcının klasörüne

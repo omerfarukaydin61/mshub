@@ -131,6 +131,7 @@ ve sahiplenir: öğe adı, başlama zamanı ve boşta süresi etiketlerden gelir
 | Repo (manifestler, derleme bağlamları) | `MSHUB_SRC_HOST_DIR` → hub `/src` (ro) | geliştirici (git) | hub | kaynak | — |
 | ComfyUI kodu, custom node'lar, kullanıcı verisi, çıktılar | `MSHUB_MOUNT_COMFYUI_SRC` | kullanıcı + ComfyUI(-Manager) | comfyui öğesi | kullanıcı state'i | mshub hiç dokunmaz |
 | ComfyUI modelleri | `MSHUB_MOUNT_COMFYUI_MODELS` | kullanıcı | comfyui öğesi (ro) | büyük cache | dokunulmaz |
+| ComfyUI iş akışları | `MSHUB_MOUNT_COMFYUI_WORKFLOWS` | kullanıcı | comfyui öğesi (ro) | kullanıcı verisi | dokunulmaz |
 | ComfyUI Python ortamı | adlandırılmış volume `mshub-comfyui-venv` | comfyui öğesi | comfyui öğesi | yeniden kurulabilir cache | `mshub build comfyui --clean` ile silinir |
 | Çalışan öğe durumu | konteyner etiketleri + hub belleği | hub | hub | geçici | hub açılışında yeniden kurulur |
 

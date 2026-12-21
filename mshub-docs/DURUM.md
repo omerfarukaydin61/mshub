@@ -4,10 +4,20 @@ Son güncelleme: 2026-12-21
 
 ## Aktif faz
 
-**Faz 5: comfyui öğesi** 🟨. Kullanıcı onayladı (2026-12-21); görevler ayrıntılandırılıyor.
+**Faz 6: hunyuan3d öğesi** 🟨. Kullanıcı onayladı (2026-12-21); kapsam: önce şekil (görüntü →
+dokusuz GLB), sonra doku denemesi; sığmazsa gerekçesiyle Faz 7'ye.
 
 ## Son yapılan
 
+- **Faz 5 bitti, commit `v0.0.6` (2026-12-21)** — ayrıntı:
+  [04-yol-haritasi.md](04-yol-haritasi.md#faz-5--comfyui-öğesi) Sonuç.
+  - `services/comfyui`: masaüstündeki ComfyUI klasörü (rw), modeller (ro) ve iş akışları
+    (ro, kullanıcı istedi) bağlı; imaj torch 2.11.0+cu130, Python bağımlılıkları
+    `mshub-comfyui-venv` volume'unda, yalnız requirements değişince kurulur.
+  - cu128'den cu130'a geçildi: onnxruntime-gpu CUDA 13 istiyor (DWPose CPU'ya düşüyordu),
+    ComfyUI CUDA < 13 için yavaşlık uyarısı veriyordu.
+  - Canlı: ilk açılış 172–176 sn, sonraki 17–23 sn; iş akışının bütün node tipleri yüklü;
+    Windows klasöründe ComfyUI'nin kendi yazdıkları dışında değişiklik yok.
 - **Faz 4 bitti, commit `v0.0.5` (2026-12-21)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-4--sam3-öğesi) Sonuç.
   - Cache'te `facebook/sam3.1` vardı. Karar 0009: resmi `sam3` paketinin görüntü yolu,
@@ -33,8 +43,8 @@ Son güncelleme: 2026-12-21
 
 ## Sıradaki adım
 
-1. Faz 5: ComfyUI klasörünü (sürüm, custom node'lar, gereksinimler, modeller) incele;
-   görevleri ayrıntılandır.
+1. Faz 6: `tencent/Hunyuan3D-2` indirmesi bitince 2.1 ile karşılaştır (kod, VRAM, sm_120
+   derlemesi); sürüm seçimi karar kaydına; görevleri ayrıntılandır.
 
 ## Ertelenen
 
@@ -51,6 +61,10 @@ Son güncelleme: 2026-12-21
   motor sürümüne çekilir (06-ortam).
 - Çalışan öğeye sonradan verilen `--keep` yalnız bellekte durur; hub yeniden başlarsa
   konteynerin oluşturma anındaki boşta süresi geri gelir.
+- `comfyui` imajı torch 2.11.0+cu130 (karar 0008); ComfyUI ya da bir node torch
+  sürümü isterse `requirements-image.txt` değişir, kısıt dosyası imajla birlikte yenilenir.
+- Docker Desktop'ın derleme cache'i sınırı 150 GB olmalı (06). Docker Desktop sıfırlanır ya
+  da güncellemede ayar kaybolursa büyük öğelerin pip katmanları cache'ten düşer (4–8 dk).
 - `sam3` imajı ortak torch tabanını kullanmaz (karar 0009). `sam3` commit'i değişirse
   3.1 checkpoint'inin anahtar uyumu yeniden denetlenir (worker uymazsa açılışta çıkar).
 - Hub `/src`'yi salt-okur görür; `.env` de oradadır. `.env`'e sır girerse hub'ın onu
@@ -58,4 +72,5 @@ Son güncelleme: 2026-12-21
 
 ## Açık sorular
 
-- Hunyuan3D-2'nin tam HF repo kimliği ve çıkarım kütüphanesi (?). Faz 6 başında doğrulanır.
+- Hunyuan3D: şekil ve doku için 2.1 mi 2.0 mı (?). 2.1'in dokusu resmi olarak 21 GB VRAM
+  istiyor, kart 16 GB. Faz 6 başında karar kaydıyla kapanır.
