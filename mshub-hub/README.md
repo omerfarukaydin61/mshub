@@ -4,16 +4,35 @@ Katalog, derleme, yaşam döngüsü, GPU hakemliği, işler ve boşta toplama. D
 konuşan tek süreç. Mimari ve sözleşmeler: [../mshub-docs/01-mimari.md](../mshub-docs/01-mimari.md),
 [../mshub-docs/03-sozlesmeler.md](../mshub-docs/03-sozlesmeler.md).
 
-Dil / çatı: Python 3.12, FastAPI, docker SDK, pydantic (`uv`).
+Dil / çatı: Python 3.12, FastAPI, docker SDK, httpx2, pydantic (`uv`). Öğe imajlarını
+imajdaki docker CLI + buildx derler (BuildKit).
+
+## Modüller (`src/mshub_hub/`)
+
+| Modül | İş |
+|---|---|
+| `config.py` | env → `Settings`; eksik ya da hatalı env açılışı durdurur |
+| `manifest.py`, `schema.py` | manifest modeli, doğrulayıcı, JSON Schema |
+| `catalog.py` | `services/*/mshub.yaml` keşfi (mtime ile yeniden yükleme), ağırlık varlığı |
+| `docker_backend.py` | Docker'a tek kapı: derleme (CLI), çalıştırma, loglar, volume'lar |
+| `supervisor.py` | öğe durumu, başlatma + sağlık, VRAM hakemi ve LRU tahliye, boşta toplama, sahiplenme |
+| `jobs.py`, `params.py` | iş kuyruğu (öğe başına FIFO), worker'a iletme, sonuç saklama, parametre doğrulama |
+| `app.py` | HTTP API'si (03 §4) |
 
 ## Çalıştırma
 
 ```bash
-uv sync                      # kurulum (Faz 2)
-uv run pytest                # birim testleri
+uv sync
+uv run pytest                # birim testleri (sahte Docker ve worker'larla)
+make -C .. test-integration  # gerçek Docker'a karşı entegrasyon testleri (konteynerde)
 make -C .. build             # şemsiyeden: imajı derle + compose ile ayağa kaldır
 curl 127.0.0.1:7700/healthz
 ```
+
+Entegrasyon testleri `tests/integration/` altında, `integration` işaretiyle durur ve
+`uv run pytest`'te atlanır. Compose'un `hub-test` servisi (`--profile test`) onları
+`mshub` ağında, Docker soketi bağlı bir konteynerde koşar; `services/echo`'nun
+`itest-*` kopyalarını derleyip çalıştırır ve sonunda siler.
 
 ## Ortam değişkenleri
 
@@ -22,19 +41,20 @@ Hepsi `docker-compose.yml`'den gelir; varsayılan yoktur, eksikse hub açılmaz.
 | Değişken | Örnek | Açıklama |
 |---|---|---|
 | `MSHUB_HUB_PORT` | `7700` | dinleme portu (konteyner = host, yalnız 127.0.0.1) |
-| `MSHUB_JOBS_DIR` | `/app/jobs` | iş sonuçları (zip); hub yazar |
+| `MSHUB_JOBS_DIR` | `/app/jobs` | iş dizinleri (`job.json`, girdiler, `result.zip`); hub yazar |
 | `MSHUB_SRC_DIR` | `/src` | repo kökü, salt-okur: manifestler + öğe derleme bağlamları |
 | `MSHUB_HF_CACHE_DIR` | `/hf/hub` | HF hub cache, salt-okur: ağırlık varlık denetimi |
-| `MSHUB_JOB_RETENTION` | `24h` | iş sonuçlarının saklanma süresi |
+| `MSHUB_JOB_RETENTION` | `24h` | bitmiş işlerin saklanma süresi (`never` = silinmez) |
 | `MSHUB_VRAM_BUDGET_GB` | `15` | hub'ın dağıtabileceği GPU belleği (GB) |
-| `MSHUB_REAP_INTERVAL` | `30s` | boşta toplayıcının çalışma aralığı |
+| `MSHUB_REAP_INTERVAL` | `30s` | boşta toplayıcının ve saklama temizliğinin çalışma aralığı |
 | `MSHUB_NETWORK` | `mshub` | hub ve öğelerin docker ağı |
-| `MSHUB_SRC_HOST_DIR` | `C:/Users/<kullanici>/mshub-platform` | repo kökünün host yolu (öğe derlemesi için) |
-| `MSHUB_MOUNT_HF_CACHE` | `C:/Users/<kullanici>/.cache/huggingface/hub` | öğelere `hf_cache` bağlaması |
-| `MSHUB_MOUNT_COMFYUI_SRC` | `C:/Users/<kullanici>/Desktop/comfy-ui/ComfyUI` | öğelere `comfyui_src` bağlaması |
-| `MSHUB_MOUNT_COMFYUI_MODELS` | `C:/Users/<kullanici>/Desktop/comfy-ui/ComfyUI-models` | öğelere `comfyui_models` bağlaması |
+| `MSHUB_MOUNT_<AD>` | `MSHUB_MOUNT_HF_CACHE=C:/Users/<kullanici>/.cache/huggingface/hub` | manifestteki `name: <ad>` bağlamasının host yolu; Docker'a bind kaynağı olarak gider |
+
+Compose bugün üç bağlama verir: `MSHUB_MOUNT_HF_CACHE`, `MSHUB_MOUNT_COMFYUI_SRC`,
+`MSHUB_MOUNT_COMFYUI_MODELS`. Hub `MSHUB_MOUNT_` önekli her env'i okur; yeni bir bağlama
+`.env.example` + `docker-compose.yml`'e eklenir, hub kodu değişmez.
 
 ## Uçlar
 
-- `GET /healthz` — sağlık.
-- `/api/*` — [03-sozlesmeler.md §4](../mshub-docs/03-sozlesmeler.md#4-hub-http-apisi-cli--hub) (Faz 2).
+[03-sozlesmeler.md §4](../mshub-docs/03-sozlesmeler.md#4-hub-http-apisi-cli--hub); canlı
+OpenAPI: `http://127.0.0.1:7700/docs`.

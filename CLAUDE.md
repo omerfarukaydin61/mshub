@@ -66,6 +66,7 @@ Hub Docker soketini tutar; portu yalnız `127.0.0.1`'e yayınlanır, başka yere
 
 ```bash
 make test                     # hub + echo birim testleri
+make test-integration         # hub'ı gerçek Docker'a karşı dener (echo kopyaları; Docker + mshub ağı gerekir)
 make validate-manifests       # services/*/mshub.yaml → hub'ın manifest modeli
 make schema                   # manifest modeli değişince: mshub-docs/semalar/manifest.schema.json
 cd mshub-hub && uv sync && uv run pytest

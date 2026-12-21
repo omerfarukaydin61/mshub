@@ -32,8 +32,6 @@ services:
       - MSHUB_REAP_INTERVAL=${MSHUB_REAP_INTERVAL:?.env'e ekleyin}
       # hub ve öğelerin docker ağı
       - MSHUB_NETWORK=${MSHUB_NETWORK:?.env'e ekleyin}
-      # repo kökü; /src'ye salt-okur bağlanır
-      - MSHUB_SRC_HOST_DIR=${MSHUB_SRC_HOST_DIR:?.env'e ekleyin}
       # HF hub cache (HF home değil)
       - MSHUB_MOUNT_HF_CACHE=${MSHUB_MOUNT_HF_CACHE:?.env'e ekleyin}
       # ComfyUI klasörü

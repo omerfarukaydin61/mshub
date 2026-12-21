@@ -89,14 +89,15 @@ class Param(_Strict):
             raise ValueError(f"{self.name}: zorunlu parametrenin varsayılanı olmaz")
         if self.type == "file":
             raise ValueError(f"{self.name}: file parametresinin varsayılanı olmaz")
-        if not _default_matches(self.type, self.default, self.choices):
+        if not value_matches(self.type, self.default, self.choices):
             raise ValueError(
                 f"{self.name}: varsayılan {self.default!r} '{self.type}' tipine uymuyor"
             )
         return self
 
 
-def _default_matches(type_: str, value: Any, choices: list[str] | None) -> bool:
+def value_matches(type_: str, value: Any, choices: list[str] | None) -> bool:
+    """Değer parametre tipine uyuyor mu — manifest varsayılanları ve hub'a gelen params için."""
     match type_:
         case "string":
             return isinstance(value, str)

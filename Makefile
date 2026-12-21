@@ -7,7 +7,7 @@ COMPOSE      := docker compose --env-file versions.env --env-file .env
 COMPOSE_PROD := $(COMPOSE) -f docker-compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down restart logs ps pull deploy config schema validate-manifests test
+.PHONY: help build up down restart logs ps pull deploy config schema validate-manifests test test-integration
 
 help: ## Bu yardım listesini göster
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -52,3 +52,7 @@ validate-manifests: ## services/*/mshub.yaml'ları hub'ın modeliyle doğrula
 test: ## Bileşenlerin birim testleri
 	cd mshub-hub && uv run --quiet pytest -q
 	cd services/echo && uv run --quiet pytest -q
+
+test-integration: ## Hub'ın gerçek Docker'a karşı testleri (echo kopyaları; test imajı sonra silinir)
+	$(COMPOSE) --profile test run --rm --build hub-test; status=$$?; \
+	docker rmi mshub-hub:test >/dev/null; docker image prune -f >/dev/null; exit $$status

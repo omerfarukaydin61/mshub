@@ -105,6 +105,8 @@ Sonuç zip'i:
 
 Kurallar:
 - Aynı anda tek istek; hub sıraya koyar. Eşzamanlı ikinci istek `409` alabilir.
+- Hub isteği dosya parametresi olmasa da multipart gönderir (`params` dosya adı olmayan
+  bir parçadır).
 - Multipart parça sınırı büyük dosyaları kabul edecek kadar yüksek olmalı: Starlette/FastAPI'de
   `request.form()`'un varsayılan `max_part_size`'ı 1 MB'tır; referans gerçekleme (`services/echo`)
   bunu 1 GB'a çıkarır.
@@ -125,27 +127,37 @@ Kurallar:
 ## 4. Hub HTTP API'si (CLI → hub)
 
 Taban adres `http://127.0.0.1:${MSHUB_HUB_PORT}`. Aksi yazmadıkça JSON. FastAPI üretilen
-OpenAPI'yi `/openapi.json`'da da sunar. Hatalar: `{"error": "<mesaj>", "hint": "<ne yapmalı>"}`.
+OpenAPI'yi `/openapi.json`'da da sunar. Hatalar: `{"code": "<kod>", "error": "<mesaj>",
+"hint": "<ne yapmalı>"}`; aynı nesne işlerde `error` alanına yazılır.
 
 | Yöntem ve yol | Amaç | Cevap |
 |---|---|---|
 | `GET /healthz` | hub ayakta | `200 {"status":"ok","version":…}` |
-| `GET /api/catalog` | tüm öğeler | `[{name, kind, version, title, summary, tags, state, weights: "present"\|"missing"\|"n/a", vram_gb}]` |
-| `GET /api/catalog/{name}` | tek öğe | tam manifest + `state`, `weights` (repo başına present/missing + `hf download` komutu), `image` |
-| `POST /api/entries/{name}/build` | imajı derle (`?clean=true` adlandırılmış volume'ları da siler) | `202 {"job_id"}` — derleme sonucu olmayan bir iştir |
-| `POST /api/entries/{name}/start` | ayakta olmasını sağla; gövde `{"keep": "30m"?, "evict": bool, "wait": bool}` | `200 {"state", "url"?}` (`url` uygulamalarda) — `ready` olunca döner |
-| `POST /api/entries/{name}/stop` | konteyneri durdur ve kaldır | `200 {"state":"built"}` |
-| `GET /api/entries/{name}/logs?tail=200` | konteyner logları | `text/plain` |
-| `GET /api/ps` | çalışan öğeler | `[{name, kind, state, since, last_used, idle_left, vram_gb, url?}]` + `{"vram_used_gb", "vram_budget_gb"}` |
-| `POST /api/jobs` | yeni iş: multipart `entry`, `params` (JSON), dosya parçaları; isteğe bağlı `keep`, `evict`, `wait` | `202 {"job_id"}` |
-| `GET /api/jobs/{id}` | iş durumu | `{id, entry, state, message, error?, created_at, started_at, finished_at, result_size?}` |
-| `GET /api/jobs/{id}/result` | sonuç | `application/zip` (`done` olana kadar `404`) |
-| `DELETE /api/jobs/{id}` | kuyruktaki işi iptal et / sonucu sil | `200` |
+| `GET /api/catalog` | tüm öğeler | `[{name, kind, version, title, summary, tags, state, weights: "present"\|"missing"\|"n/a", vram_gb}]`; geçersiz manifest: `{name, state: "invalid", error}` |
+| `GET /api/catalog/{name}` | tek öğe | tam manifest + `state`, `weights` (`[{repo, present, command}]`, `command` = `hf download …`), `image`, `idle_seconds` |
+| `POST /api/entries/{name}/build` | imajı derle (`?clean=true` önce öğeyi durdurur ve adlandırılmış volume'larını siler) | `202 {"job_id"}` — derleme sonucu olmayan bir iştir (`kind: "build"`); `message` son derleme satırıdır |
+| `POST /api/entries/{name}/start` | ayakta olmasını sağla (gerekirse derler); gövde isteğe bağlı `{"keep": "30m", "evict": bool, "wait": bool}` | `200 {"state", "url"}` (`url` yalnız uygulamalarda dolu) — `ready` olunca döner |
+| `POST /api/entries/{name}/stop` | konteyneri durdur ve kaldır (`busy` ise `409 entry_busy`) | `200 {"state"}` (`built`) |
+| `GET /api/entries/{name}/logs?tail=200` | konteyner logları; konteyner hatayla kaldırıldıysa saklanan son satırlar | `text/plain` |
+| `GET /api/ps` | konteyneri olan öğeler | `{"entries": [{name, kind, state, since, last_used, idle_timeout, idle_left, vram_gb, url, error}], "vram_used_gb", "vram_budget_gb"}` |
+| `POST /api/jobs` | yeni iş: multipart `entry`, `params` (JSON nesnesi), dosya parçaları (alan adı = parametre); isteğe bağlı `keep`, `evict`, `wait` (`true`/`false`) | `202 {"job_id"}`; parametre hatası anında `400 bad_params` |
+| `GET /api/jobs/{id}` | iş durumu | `{id, entry, kind, state, message, error, params, files, created_at, started_at, finished_at, result_size}` |
+| `GET /api/jobs/{id}/result` | sonuç | `application/zip` (`done` olana kadar `404 no_result`) |
+| `DELETE /api/jobs/{id}` | kuyruktaki işi iptal et / bitmiş işi sonucuyla sil | `200 {"deleted": bool, "job"}`; çalışan iş `409 job_running` |
 
-Kabul hataları (iş `error`'ı olarak ya da `start`'ta `409` ile döner):
-- `weights_missing` — ipucu: `hf download …` komut(lar)ı.
-- `vram_busy` — ipucu: kimin ne kadar tuttuğu ve `--evict` / `--wait`.
-- `build_failed`, `start_timeout`, `crashed` — ipucu: `mshub logs <ad>`.
+Hata kodları (`code`) ve CLI çıkış kodu (§5):
+
+| Kod | Ne zaman | CLI |
+|---|---|---|
+| `bad_params`, `bad_input` | hub parametreyi reddetti / worker `4xx` döndü | 2 |
+| `weights_missing` | ağırlık HF cache'te yok; ipucu: `hf download …` komut(lar)ı | 4 |
+| `vram_busy` | VRAM yetmiyor; mesaj kimin ne kadar tuttuğunu yazar, ipucu `--evict` / `--wait` | 4 |
+| `mount_missing` | manifestteki bağlamanın `MSHUB_MOUNT_<AD>` env'i hub'a verilmemiş | 4 |
+| `build_failed` | derleme başarısız; mesaj derleme çıktısının son satırları | 5 |
+| `start_timeout`, `start_failed`, `crashed` | sağlıklı olmadı / oluşturulamadı / kapandı; ipucu `mshub logs <ad>` | 5 |
+| `infer_failed` | worker `5xx` döndü ya da ulaşılamadı; öğe `ready` kalır | 5 |
+| `hub_restarted` | iş sürerken hub yeniden başladı | 5 |
+| `not_found`, `job_not_found`, `no_result`, `invalid_manifest`, `not_a_model`, `entry_busy`, `job_running`, `not_running` | istek anında dönen HTTP hataları (`404` / `409` / `400`) | 2 |
 
 ## 5. CLI yüzü (kullanıcı → CLI)
 
@@ -166,14 +178,15 @@ mshub docs [--out DOSYA]                 bütün katalog tek markdown yardım be
 - `--out` varsayılanı: bulunulan klasör. Var olan çıktı dosyalarının üzerine yazılmaz:
   `result.json` zaten varsa CLI `<out>/<öğe>-<kısa-iş-kimliği>/` altına yazar.
 - Çıkış kodları: `0` tamam, `2` kullanım / hatalı parametre, `3` hub'a ulaşılamıyor,
-  `4` kabul hatası (ağırlık, VRAM), `5` iş başarısız.
+  `4` kabul hatası (ağırlık, VRAM, bağlama), `5` iş başarısız. Hub hata kodlarının
+  eşlemesi §4'teki tabloda.
 - `--json` iş durumu nesnesini ve açılan dosya listesini JSON basar (script'ler için).
 
 ## 6. Docker kuralları
 
 | Öğe | Değer |
 |---|---|
-| İmaj | `mshub-<ad>:<manifest sürümü>` (`REGISTRY` doluysa `${REGISTRY}/` önekiyle) |
+| İmaj | `mshub-<ad>:<manifest sürümü>`; hub yerelde derler, `io.mshub.entry=<ad>` etiketiyle. Başarılı derlemeden sonra öğenin öteki imajları (eski sürümler, sahipsiz kalanlar) silinir; kullanımdaki atlanır |
 | Konteyner | `mshub-<ad>` (öğe başına bir) |
 | Ağ | `mshub` (kullanıcı tanımlı bridge, compose oluşturur; hub ve tüm öğeler) |
 | Etiketler | `io.mshub.managed=true`, `io.mshub.entry=<ad>`, `io.mshub.kind=model\|app`, `io.mshub.idle_timeout=<saniye\|never>`, `io.mshub.vram_gb=<n>`, `io.mshub.started_at=<iso>` |
@@ -191,7 +204,7 @@ tam liste `.env.example`'da.
 | `REGISTRY` | compose (versions.env) | isteğe bağlı imaj registry öneki; boş = yerel |
 | `MSHUB_HUB_PORT` | compose, hub | API portu; konteynerde ve host'ta aynı, yalnız `127.0.0.1`'e yayınlanır |
 | `MSHUB_JOBS_DIR`, `MSHUB_SRC_DIR`, `MSHUB_HF_CACHE_DIR` | hub | konteyner içi yollar (`/app/jobs`, `/src`, `/hf/hub`); compose'da sabit, `.env`'de değil |
-| `MSHUB_SRC_HOST_DIR` | compose → hub `/src` (ro) | repo kökü; manifestler + derleme bağlamları |
+| `MSHUB_SRC_HOST_DIR` | compose → hub ve `hub-test` `/src` (ro) | repo kökü; manifestler + derleme bağlamları (+ entegrasyon testleri) |
 | `MSHUB_JOBS_HOST_DIR` | compose → hub `/app/jobs` | iş sonuçları |
 | `MSHUB_JOB_RETENTION` | hub | ör. `24h` |
 | `MSHUB_VRAM_BUDGET_GB` | hub | hub'ın dağıtabileceği GPU belleği |

@@ -13,8 +13,8 @@
 |---|---|---|
 | 0 | Kararlar ve iskelet | ✅ |
 | 1 | Sözleşmeler + echo öğesi | ✅ |
-| 2 | Hub | 🟨 |
-| 3 | CLI + yürüyen iskelet | ⬜ |
+| 2 | Hub | ✅ |
+| 3 | CLI + yürüyen iskelet | 🟨 |
 | 4 | sam3 öğesi | ⬜ |
 | 5 | comfyui öğesi | ⬜ |
 | 6 | hunyuan3d öğesi | ⬜ |
@@ -146,29 +146,29 @@ bir öğe worker sözleşmesini gerçekler; hub gerçek bir şeye karşı yazıl
 doğrulanmış.
 
 **Görevler**
-- [ ] Config modülü: [03-sozlesmeler.md §7](03-sozlesmeler.md#7-ortam-değişkenleri)'deki her env;
+- [x] Config modülü: [03-sozlesmeler.md §7](03-sozlesmeler.md#7-ortam-değişkenleri)'deki her env;
       eksikse hemen hata (mshub-hub).
-- [ ] Katalog:
+- [x] Katalog:
       - `/src/services/*/mshub.yaml` keşfi, değişince (mtime) yeniden yükleme;
       - `/hf/hub`'a karşı ağırlık varlık denetimi;
       - Docker API'siyle imaj varlığı.
-- [ ] Derleyici: `/src/services/<ad>`'dan iş olarak derleme, log iş mesajına akar;
+- [x] Derleyici: `/src/services/<ad>`'dan iş olarak derleme, log iş mesajına akar;
       `--clean` öğenin adlandırılmış volume'larını siler.
-- [ ] Yaşam döngüsü:
+- [x] Yaşam döngüsü:
       - etiketler, ağ, bağlamalar (`MSHUB_MOUNT_*`'tan çözülür), env, GPU isteği ve
         uygulamalarda yayınlanan arayüz portuyla oluşturma;
       - `startup_timeout` içinde sağlık bekleme;
       - durdurma/kaldırma;
       - hub açılışında etiketli konteynerleri sahiplenme.
-- [ ] GPU hakemi: çalışan öğelerin `vram_gb`'sinden defter; `ready` modelleri LRU
+- [x] GPU hakemi: çalışan öğelerin `vram_gb`'sinden defter; `ready` modelleri LRU
       tahliye; yetmezse tutanlarla `vram_busy`; `evict` ve `wait` seçenekleri.
-- [ ] İşler:
+- [x] İşler:
       - öğe başına FIFO kuyruk (öğe başına tek çalışan iş);
       - worker'a iletme, zip'i `/app/jobs`'ta saklama;
       - saklama süresi temizleyicisi, iptal.
-- [ ] Boşta toplayıcı; `--keep` ezmesi hub belleğinde ve bir etikette tutulur.
-- [ ] [03-sozlesmeler.md §4](03-sozlesmeler.md#4-hub-http-apisi-cli--hub)'teki API uçları.
-- [ ] Testler:
+- [x] Boşta toplayıcı; `--keep` ezmesi hub belleğinde ve bir etikette tutulur.
+- [x] [03-sozlesmeler.md §4](03-sozlesmeler.md#4-hub-http-apisi-cli--hub)'teki API uçları.
+- [x] Testler:
       - sahte Docker katmanıyla birim testleri;
       - `echo` ile gerçek Docker'a karşı entegrasyon testleri (işaretli,
         `make test-integration` ile koşar).
@@ -185,7 +185,46 @@ doğrulanmış.
   - saklama süresi eski sonuçları siler.
 - Hub üzerinden sıcak `echo` işinin gidiş-dönüşü < 1 sn (ölçülmüş, Sonuç'a yazılmış).
 
-**Sonuç:** —
+**Sonuç (2026-12-21):**
+- Hub modülleri (`mshub-hub/src/mshub_hub/`): `config`, `catalog`, `docker_backend`,
+  `supervisor` (yaşam döngüsü + GPU hakemi + toplayıcı + sahiplenme), `jobs`, `params`, `app`.
+- **Plandan sapma — derleme yolu:** docker SDK'nın derleyicisi BuildKit'in
+  `RUN --mount=type=cache`'ini desteklemiyor (echo dahil bütün öğe Dockerfile'ları
+  kullanıyor). Hub imajına `docker:29.5.2-cli`'dan docker CLI + buildx kopyalandı; derleme
+  `docker build` ile, geri kalan her şey SDK ile. Sürüm pini [06-ortam.md](06-ortam.md)'de.
+- **Sözleşme netleşmeleri (03 §4, §6, §2):**
+  - hata nesnesine `code` eklendi; kodlar ve CLI çıkış kodu eşlemesi tabloya yazıldı;
+  - `ps` cevabı `{"entries": […], vram_used_gb, vram_budget_gb}`;
+  - öğe imajlarına `REGISTRY` öneki gelmez (hub yerelde derler); başarılı derlemeden
+    sonra öğenin eski imajları silinir;
+  - hub, dosya yoksa da worker'a multipart gönderir: httpx2 yalnız form alanıyla
+    `x-www-form-urlencoded` yollar, bu yüzden `params` dosya adı olmayan bir parçadır.
+- Ağırlık denetimi derlemeden önce yapılır (01'deki sıra değişti): ağırlığı olmayan öğe
+  boşuna derlenmez.
+- `--keep`: konteyner oluşturulurken `io.mshub.idle_timeout` etiketine yazılır. Çalışan
+  öğeye sonradan verilen `--keep` yalnız bellekte durur (etiketler değiştirilemez);
+  hub yeniden başlarsa oluşturma anındaki değer geri gelir.
+- `MSHUB_SRC_HOST_DIR` artık hub'a env olarak verilmiyor (yalnız `/src` bağlaması için
+  compose kullanır); derleme bağlamı hub'ın `/src`'sinden gönderilir.
+- Testler:
+  - `uv run pytest`: 75 birim testi yeşil (sahte Docker katmanı + httpx2 `MockTransport`
+    worker'ları); `ruff` temiz.
+  - `make test-integration`: 7 entegrasyon testi yeşil (38,7 sn). Kapsanan durumlar:
+    soğuk ve sıcak iş, başarısız iş, boşta durdurma (`--keep 2s`), iki 10 GB'lık öğeyle
+    LRU tahliye (bütçe 15 GB), meşgulken `vram_busy` ve `--wait` ile bekleme, hub yeniden
+    başlayınca aynı konteyneri sahiplenme, saklama süresi temizliği.
+- Canlı hub (`make build`):
+  - `curl 127.0.0.1:7700/healthz` 200; port yalnız `127.0.0.1:7700`;
+  - konteynerde docker CLI 29.5.2 = motor 29.5.2;
+  - host'tan echo işi: soğuk 5,3 sn (derleme dahil); **sıcak gidiş-dönüş 61–74 ms**
+    (10 iş; gönder + 10 ms yoklama + zip indir). Test konteynerinin içinden: 9–11 ms;
+  - `docker restart mshub-hub` → echo aynı konteyner kimliğiyle `ready`, boşta süresi
+    etiketten geldi;
+  - sam3 işi → `weights_missing`, ipucu `hf download facebook/sam3`;
+  - echo boşta süresi (2m) dolunca toplayıcı onu durdurdu.
+- Kalıntılar: `itest-*` konteynerleri ve imajları test sonunda, `mshub-hub:test`
+  `make test-integration` sonunda silindi.
+- Faz 2 commit'i `v0.0.3`; kullanıcı Faz 3'ü onayladı (2026-12-21).
 
 ---
 

@@ -13,3 +13,22 @@ services:
     build:
       context: ./mshub-hub
       dockerfile: Dockerfile
+      target: runtime
+
+  # Hub'ın entegrasyon testleri — yalnız `--profile test` ile (`make test-integration`).
+  # Öğe değil, test düzeneği: worker'lara konteyner adıyla ancak ${MSHUB_NETWORK} ağından
+  # ulaşılır. Testler repodan (/src) okunur; echo'nun kopyalarını derleyip çalıştırır.
+  hub-test:
+    profiles: [test]
+    image: mshub-hub:test
+    build:
+      context: ./mshub-hub
+      dockerfile: Dockerfile
+      target: test
+    environment:
+      - MSHUB_NETWORK=${MSHUB_NETWORK:?.env'e ekleyin}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${MSHUB_SRC_HOST_DIR:?.env'e ekleyin}:/src:ro
+    networks:
+      - mshub

@@ -21,6 +21,10 @@ Doğrulandı (2026-12-21, Spike A): `torch 2.16.0+cu132`, cihaz `(12, 0)`, arch 
 `sm_120`, GPU'da matmul çalıştı. Bir öğe başka bir taban isterse (ör. bir CUDA eklentisi
 eski bir torch ister) kendi fazında gerekçesiyle sabitler.
 
+**Hub imajındaki docker CLI:** `docker:29.5.2-cli`'dan kopyalanan `docker` + `docker-buildx`
+(buildx v0.34.1). Sürüm, Docker Desktop motoruna eşit tutulur; Docker Desktop
+güncellenince `mshub-hub/Dockerfile`'daki etiket de güncellenir.
+
 ## Host yolları
 
 | Amaç | Yol | Env değişkeni |

@@ -86,8 +86,12 @@ konuşur. Tek istisna, hub'ın döndürdüğü arayüz adresini tarayıcının a
 2. CLI `params`'ı (JSON) ve dosya parametrelerini yükler (`POST /api/jobs`); hub bir iş
    kimliği döner.
 3. Hub işi öğenin kuyruğuna alır. Öğe çalışmıyorsa:
-   a. imaj yoksa → öğe dizininden derler (iş durumu `building`);
-   b. ağırlıklar HF cache'te yoksa → iş, `hf download` komutuyla hata verir;
+   a. ağırlıklar HF cache'te yoksa → iş, `hf download` komutuyla hata verir (derlemeye
+      girmeden);
+   b. imaj yoksa → öğe dizininden derler (iş durumu `building`). Derlemeyi hub
+      imajındaki docker CLI + buildx yapar (BuildKit): öğe Dockerfile'ları
+      `RUN --mount=type=cache` kullanır, docker SDK'nın eski derleyicisi bunu desteklemez.
+      Başarılı derlemeden sonra öğenin eski sürüm ve sahipsiz imajları silinir;
    c. VRAM bütçesi aşılıyorsa → boştaki modelleri LRU tahliye eder; yine yetmezse
       tutanların listesiyle hata verir (CLI `--wait` verdiyse bekler);
    d. konteyneri `mshub` ağında oluşturur, `GET /healthz` = 200 olana kadar bekler
