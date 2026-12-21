@@ -1,0 +1,28 @@
+[project]
+name = "mshub-cli"
+version = "0.1.0"
+description = "mshub komutu: hub'ın ince HTTP istemcisi"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx2>=2.18.1",
+    "rich>=15.0.0",
+]
+
+[project.scripts]
+mshub = "mshub_cli.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

@@ -1,27 +1,48 @@
 # mshub-cli
 
-`mshub` komutu: hub'ın ince HTTP istemcisi. Girdi dosyalarını yükler, sonuçları
-bulunulan klasöre indirir, uygulama arayüzlerini tarayıcıda açar. Host aracıdır;
-Dockerfile'ı ve compose servisi yoktur ([../mshub-docs/kararlar/0007-her-yerde-python.md](../mshub-docs/kararlar/0007-her-yerde-python.md)).
+`mshub` komutu: hub'ın ince HTTP istemcisi.
+- Öğenin manifestinden bayrak kurar, girdi dosyalarını yükler.
+- İşi izler, sonucu bulunulan klasöre üzerine yazmadan açar.
+- Uygulama arayüzlerini tarayıcıda açar.
 
-Dil / çatı: Python ≥ 3.12, `httpx`, `rich` (`uv`).
+Host aracıdır; Dockerfile'ı ve compose servisi yoktur
+([../mshub-docs/kararlar/0007-her-yerde-python.md](../mshub-docs/kararlar/0007-her-yerde-python.md)).
+
+Dil / çatı: Python ≥ 3.12, `httpx2`, `rich` (`uv`). Argümanlar stdlib `argparse` ile.
 
 ## Kurulum ve çalıştırma
 
-```bash
-uv tool install --editable ./mshub-cli     # şemsiye kökünden (Faz 3)
+```powershell
+uv tool install --editable ./mshub-cli     # şemsiye kökünden; mshub PATH'e girer
+setx MSHUB_URL http://127.0.0.1:7700       # bir kez; sonra yeni terminal aç
+
 mshub ls
-mshub info sam3
-mshub run sam3 --image foto.jpg --prompt "car"
-uv run pytest                              # bu dizinde
+mshub info echo
+mshub run echo --msg merhaba --file .\bir.jpg
+mshub ps
 ```
+
+Testler (bu dizinde): `uv run pytest`. Testler taklit bir hub'a karşı koşar
+(httpx2 `MockTransport`); gerçek hub gerekmez.
 
 ## Ortam değişkenleri
 
 | Değişken | Örnek | Açıklama |
 |---|---|---|
-| `MSHUB_URL` | `http://127.0.0.1:7700` | hub taban adresi (Windows kullanıcı env'i) |
+| `MSHUB_URL` | `http://127.0.0.1:7700` | hub taban adresi (Windows kullanıcı env'i); varsayılanı yok |
 
 ## Komutlar
 
-[03-sozlesmeler.md §5](../mshub-docs/03-sozlesmeler.md#5-cli-yüzü-kullanıcı--cli).
+Komutlar, bayrak kuralları ve çıkış kodları
+[03-sozlesmeler.md §5](../mshub-docs/03-sozlesmeler.md#5-cli-yüzü-kullanıcı--cli)'te.
+
+## Modüller (`src/mshub_cli/`)
+
+| Modül | İş |
+|---|---|
+| `cli.py` | komutlar, iş yoklama (Ctrl+C ile iptal), `main` |
+| `client.py` | hub API istemcisi; hata nesnesi → `CliError`, ulaşılamayan hub → çıkış 3 |
+| `params.py` | manifest parametrelerinden `run` bayrakları ve tip dönüşümü |
+| `output.py` | sonuç zip'ini güvenli ve üzerine yazmadan açma |
+| `render.py` | tablolar; `info`, `run --help` ve `docs` için tek kaynaktan markdown yardım |
+| `errors.py` | çıkış kodları ve hub hata kodu eşlemesi (03 §4) |

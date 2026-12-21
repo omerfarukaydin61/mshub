@@ -284,3 +284,17 @@ def test_jobs_survive_restart_and_retention(make_client, tree):
         assert client.get(f"/api/jobs/{done['id']}").status_code == 404
         assert not (tree / "jobs" / done["id"]).exists()
         assert (tree / "jobs" / slow).exists()
+
+
+def test_follow_logs(client, backend):
+    client.post("/api/entries/echo/start", json={})
+    with client.stream("GET", "/api/entries/echo/logs?follow=true&tail=5") as r:
+        assert r.status_code == 200
+        assert "".join(r.iter_text()) == "mshub-echo log satırı\nyeni satir\n"
+    # konteyner hatayla kaldırıldıysa saklanan son satırlar tek parça döner
+    backend.containers["mshub-echo"]["status"] = "exited"
+    client.portal.call(client.app.state.sup.reap_once)
+    assert "log satırı" in client.get("/api/entries/echo/logs?follow=true").text
+    client.post("/api/entries/echo/start", json={})
+    client.post("/api/entries/echo/stop")
+    assert client.get("/api/entries/gui/logs?follow=true").json()["code"] == "not_running"

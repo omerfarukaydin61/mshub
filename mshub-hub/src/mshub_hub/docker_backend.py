@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import subprocess
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -74,6 +74,7 @@ class DockerBackend(Protocol):
     def status(self, name: str) -> str | None: ...
     def managed(self) -> list[ContainerInfo]: ...
     def logs(self, name: str, tail: int) -> str | None: ...
+    def follow_logs(self, name: str, tail: int) -> Iterator[bytes] | None: ...
     def remove_volume(self, name: str) -> bool: ...
 
 
@@ -195,6 +196,13 @@ class DockerSDKBackend:
         if container is None:
             return None
         return container.logs(tail=tail).decode("utf-8", errors="replace")
+
+    def follow_logs(self, name: str, tail: int) -> Iterator[bytes] | None:
+        """Son `tail` satır, ardından yenileri; konteyner durunca biter (bloklayan üreteç)."""
+        container = self._container(name)
+        if container is None:
+            return None
+        return container.logs(stream=True, follow=True, tail=tail)
 
     def remove_volume(self, name: str) -> bool:
         try:

@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -167,6 +167,17 @@ class Supervisor:
         text = await asyncio.to_thread(self.backend.logs, container_name(name), tail)
         if text is not None:
             return text
+        return self._saved_logs(name, tail)
+
+    async def follow_logs(self, name: str, tail: int) -> Iterator[bytes]:
+        """Canlı log akışı; konteyner yoksa saklanan son satırlar tek parça olarak."""
+        self.catalog.get(name)
+        stream = await asyncio.to_thread(self.backend.follow_logs, container_name(name), tail)
+        if stream is not None:
+            return stream
+        return iter([self._saved_logs(name, tail).encode()])
+
+    def _saved_logs(self, name: str, tail: int) -> str:
         rt = self.runtime.get(name)
         if rt is not None and rt.log_tail:
             return "\n".join(rt.log_tail.splitlines()[-tail:]) + "\n"

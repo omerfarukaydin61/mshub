@@ -14,8 +14,8 @@
 | 0 | Kararlar ve iskelet | ✅ |
 | 1 | Sözleşmeler + echo öğesi | ✅ |
 | 2 | Hub | ✅ |
-| 3 | CLI + yürüyen iskelet | 🟨 |
-| 4 | sam3 öğesi | ⬜ |
+| 3 | CLI + yürüyen iskelet | ✅ |
+| 4 | sam3 öğesi | 🟨 |
 | 5 | comfyui öğesi | ⬜ |
 | 6 | hunyuan3d öğesi | ⬜ |
 | 7 | Ertelenmiş işler | ⬜ |
@@ -233,13 +233,13 @@ doğrulanmış.
 **Amaç:** `mshub`, host'taki her klasörden hub'a karşı çalışır; `echo` ile uçtan uca.
 
 **Görevler**
-- [ ] `mshub-cli` paketi (`uv`, giriş noktası `mshub`):
+- [x] `mshub-cli` paketi (`uv`, giriş noktası `mshub`):
       [03-sozlesmeler.md §5](03-sozlesmeler.md#5-cli-yüzü-kullanıcı--cli)'teki komutlar;
       manifestten dinamik bayraklar.
-- [ ] Çıktı açma kuralları (üzerine yazmama), çıkış kodları, `--json`.
-- [ ] `mshub docs` kataloğu tek markdown yardım belgesi olarak üretir.
-- [ ] Kurulum: `uv tool install --editable ./mshub-cli`; `MSHUB_URL` kullanıcı env'i olarak.
-- [ ] Testler: taklit hub'a (respx/httpx mock) karşı pytest; argüman kurma, hatalar,
+- [x] Çıktı açma kuralları (üzerine yazmama), çıkış kodları, `--json`.
+- [x] `mshub docs` kataloğu tek markdown yardım belgesi olarak üretir.
+- [x] Kurulum: `uv tool install --editable ./mshub-cli`; `MSHUB_URL` kullanıcı env'i olarak.
+- [x] Testler: taklit hub'a (httpx2 `MockTransport`) karşı pytest; argüman kurma, hatalar,
       açma kuralları.
 
 **Bitti sayılma kriteri**
@@ -250,7 +250,41 @@ doğrulanmış.
   - süre dolunca `mshub ps` boştur.
 - Hub durdurulmuşken `mshub ls` 3 ile çıkar ve nasıl başlatılacağını söyler.
 
-**Sonuç:** —
+**Sonuç:** (2026-12-21) Bitti kriterlerinin hepsi sağlandı.
+- `mshub-cli` (httpx2 + rich, argümanlar stdlib `argparse`):
+  - 03 §5'teki bütün komutlar;
+  - `run` bayrakları öğenin manifestinden kurulur; `info`, `run <ad> --help` ve `docs`
+    aynı markdown üreticisini kullanır;
+  - argparse'ın kendi metinleri Türkçeye çevrildi.
+- 03 §5 netleşti ve genişledi:
+  - üzerine yazmama kuralı: zip'teki *herhangi* bir yol varsa alt klasör; kısa kimlik =
+    iş kimliğinin son 8 karakteri;
+  - CLI sonucu indirince işi hub'dan siler;
+  - Ctrl+C kuyruktaki işi iptal eder; çıkış `130`;
+  - `bool` → `--x/--no-x`; `floats` → virgülle ya da boşlukla ayrı (PowerShell
+    `10,20,30,40`'ı tek argüman geçirir, ikisi de kabul edilir); `json` → `@dosya.json`;
+  - `start` ve `open` `--keep/--evict/--wait` alır (hub API'si zaten destekliyordu);
+  - `--json` biçimi: `{job, out, files}`;
+  - `MSHUB_URL`'in varsayılanı yok.
+- `mshub logs -f` için hub'a `GET …/logs?follow=true` eklendi (konteyner durana kadar
+  akış); 03 §4 güncellendi. Hub testleri 76.
+- `open` / `start`: imaj yoksa CLI önce derleme işini ilerlemesiyle gösterir; ağırlık
+  eksikse derlemeyi atlar (hub zaten derlemeden reddeder).
+- Testler: CLI 31 birim testi (taklit hub: katalog, run multipart'ı ve tip dönüşümleri,
+  üzerine yazmama, zip güvenliği, hata → çıkış kodu, Ctrl+C, open/build/ps/logs/docs);
+  hub 76; `ruff` temiz.
+- Canlı doğrulama (yeni bir `powershell.exe`, `MSHUB_URL` kayıt defterinden okundu,
+  bulunulan klasör `%USERPROFILE%\Pictures`):
+  - `mshub ls`, `mshub info echo`, `mshub run echo --help` 0 ile çıktı;
+  - `mshub run echo --msg hi --file .\bir.jpg` → `result.json` ve `files\bir.jpg`
+    o klasörde (3,1 sn); ikinci çalıştırma `echo-tq8dkxsc\` altına yazdı;
+  - `mshub ps` → `echo ready 1m 59s`; boşta süresi (2m) dolunca `çalışan öğe yok`;
+  - `mshub logs echo -f` yeni işin log satırını canlı gösterdi;
+  - `docker stop mshub-hub` → `mshub ls` 3 ile çıktı, ipucu `make up`.
+- Kalıntılar: `Pictures`'taki deneme dosyaları silindi; klasör eski haline döndü.
+- Bilinçli sınır: rich, yönlendirilmiş çıktıda tabloları 80 sütuna sarar; script'ler için
+  `--json` vardır (yalnız `run`'da; `ls`/`ps` için gerekirse sonra eklenir).
+- Faz 3 commit'i `v0.0.4`; kullanıcı Faz 4'ü onayladı (2026-12-21).
 
 ---
 

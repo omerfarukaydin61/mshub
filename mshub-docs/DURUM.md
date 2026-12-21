@@ -4,10 +4,16 @@ Son güncelleme: 2026-12-21
 
 ## Aktif faz
 
-**Faz 3: CLI + yürüyen iskelet** 🟨.
+**Faz 4: sam3 öğesi** 🟨. Kullanıcı onayladı (2026-12-21); görevler ayrıntılandırılıyor.
 
 ## Son yapılan
 
+- **Faz 3 bitti, commit `v0.0.4` (2026-12-21)** — ayrıntı:
+  [04-yol-haritasi.md](04-yol-haritasi.md#faz-3--cli--yürüyen-iskelet) Sonuç.
+  - `mshub` host'a kuruldu (`uv tool install --editable`), `MSHUB_URL` kullanıcı env'i.
+  - Bütün komutlar; manifestten bayraklar; üzerine yazmayan sonuç açma; hata → çıkış kodu.
+  - Hub'a log akışı (`?follow=true`). CLI 31 + hub 76 test yeşil; kriterler canlı
+    doğrulandı.
 - **Faz 2 bitti, commit `v0.0.3` (2026-12-21)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-2--hub) Sonuç.
   - Hub: katalog, derleme (docker CLI + buildx), yaşam döngüsü, VRAM hakemi ve LRU
@@ -19,8 +25,9 @@ Son güncelleme: 2026-12-21
 
 ## Sıradaki adım
 
-1. Faz 3 (CLI), ilk adım: `mshub-cli` uv paketi ve `mshub ls` / `info` / `run`
-   (manifestten dinamik bayraklar).
+1. Faz 4: SAM 3'ün HF repo kimliğini ve çıkarım kütüphanesini güncel belgelerden doğrula;
+   görevleri ayrıntılandır.
+2. Kullanıcı: SAM 3 lisansını kabul edip ağırlıkları indirmek.
 
 ## Ertelenen
 

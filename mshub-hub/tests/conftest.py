@@ -9,6 +9,7 @@ import textwrap
 import time
 import zipfile
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 
 import httpx2
@@ -117,6 +118,11 @@ class FakeBackend:
 
     def logs(self, name: str, tail: int) -> str | None:
         return f"{name} log satırı\n" if name in self.containers else None
+
+    def follow_logs(self, name: str, tail: int) -> Iterator[bytes] | None:
+        if name not in self.containers:
+            return None
+        return iter([f"{name} log satırı\n".encode(), b"yeni satir\n"])
 
     def remove_volume(self, name: str) -> bool:
         if name in self.volumes:

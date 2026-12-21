@@ -13,7 +13,7 @@ sürümüne bağlardı.
 
 - Her yerde Python; projeler ve kilit dosyaları için `uv`.
   - hub: Python 3.12, FastAPI, docker SDK (`docker` paketi), pydantic.
-  - CLI: Python ≥ 3.12, `httpx`, `rich`. `uv tool install --editable ./mshub-cli` ile
+  - CLI: Python ≥ 3.12, `httpx2`, `rich`. `uv tool install --editable ./mshub-cli` ile
     kurulur; böylece host Python'unda çalışır ve `PATH`'te `mshub` olarak bulunur.
   - worker'lar: sabitlenmiş CUDA 12.8+ PyTorch taban imajı üzerinde Python + modelin
     kendi yığını; iki sözleşme ucu için FastAPI.

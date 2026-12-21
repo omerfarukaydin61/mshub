@@ -138,7 +138,7 @@ OpenAPI'yi `/openapi.json`'da da sunar. Hatalar: `{"code": "<kod>", "error": "<m
 | `POST /api/entries/{name}/build` | imajı derle (`?clean=true` önce öğeyi durdurur ve adlandırılmış volume'larını siler) | `202 {"job_id"}` — derleme sonucu olmayan bir iştir (`kind: "build"`); `message` son derleme satırıdır |
 | `POST /api/entries/{name}/start` | ayakta olmasını sağla (gerekirse derler); gövde isteğe bağlı `{"keep": "30m", "evict": bool, "wait": bool}` | `200 {"state", "url"}` (`url` yalnız uygulamalarda dolu) — `ready` olunca döner |
 | `POST /api/entries/{name}/stop` | konteyneri durdur ve kaldır (`busy` ise `409 entry_busy`) | `200 {"state"}` (`built`) |
-| `GET /api/entries/{name}/logs?tail=200` | konteyner logları; konteyner hatayla kaldırıldıysa saklanan son satırlar | `text/plain` |
+| `GET /api/entries/{name}/logs?tail=200&follow=false` | konteyner logları; `follow=true` son satırlardan sonra yenilerini konteyner durana kadar akıtır; konteyner hatayla kaldırıldıysa saklanan son satırlar | `text/plain` |
 | `GET /api/ps` | konteyneri olan öğeler | `{"entries": [{name, kind, state, since, last_used, idle_timeout, idle_left, vram_gb, url, error}], "vram_used_gb", "vram_budget_gb"}` |
 | `POST /api/jobs` | yeni iş: multipart `entry`, `params` (JSON nesnesi), dosya parçaları (alan adı = parametre); isteğe bağlı `keep`, `evict`, `wait` (`true`/`false`) | `202 {"job_id"}`; parametre hatası anında `400 bad_params` |
 | `GET /api/jobs/{id}` | iş durumu | `{id, entry, kind, state, message, error, params, files, created_at, started_at, finished_at, result_size}` |
@@ -166,21 +166,38 @@ mshub ls [--tag T]                       katalog tablosu
 mshub info <ad>                          tam yardım (manifestten) + ağırlık durumu
 mshub run <ad> [--<param> D …] [--out DİZİN] [--keep SÜRE] [--evict] [--wait] [--json]
 mshub run <ad> --help                    öğenin parametreleri bayrak olarak
-mshub open <ad> [--keep SÜRE] [--evict] [--no-browser]
-mshub start|stop <ad>                    açık yaşam döngüsü
+mshub open <ad> [--keep SÜRE] [--evict] [--wait] [--no-browser]
+mshub start <ad> [--keep SÜRE] [--evict] [--wait]
+mshub stop <ad>
 mshub ps                                 çalışan öğeler, kalan boşta süresi, VRAM defteri
 mshub logs <ad> [-f] [--tail N]
 mshub build <ad> [--clean]
-mshub docs [--out DOSYA]                 bütün katalog tek markdown yardım belgesi olarak
+mshub docs [--out DOSYA]                 bütün katalog tek markdown yardım belgesi (vars. stdout)
 ```
 
-- Hub adresi host'taki `MSHUB_URL` ortam değişkeninden gelir.
-- `--out` varsayılanı: bulunulan klasör. Var olan çıktı dosyalarının üzerine yazılmaz:
-  `result.json` zaten varsa CLI `<out>/<öğe>-<kısa-iş-kimliği>/` altına yazar.
-- Çıkış kodları: `0` tamam, `2` kullanım / hatalı parametre, `3` hub'a ulaşılamıyor,
-  `4` kabul hatası (ağırlık, VRAM, bağlama), `5` iş başarısız. Hub hata kodlarının
-  eşlemesi §4'teki tabloda.
-- `--json` iş durumu nesnesini ve açılan dosya listesini JSON basar (script'ler için).
+- Hub adresi host'taki `MSHUB_URL` kullanıcı env'inden gelir; varsayılanı yoktur, tanımlı
+  değilse CLI `2` ile çıkar ve nasıl tanımlanacağını yazar.
+- `run` bayrakları parametre tiplerinden kurulur: `bool` → `--<ad>` / `--no-<ad>`; `enum` →
+  yalnız `choices`; `floats` → `10,20,30,40` ya da boşlukla ayrı değerler; `json` → JSON
+  metni ya da `@dosya.json`; `file` → yol (CLI yükler, adı korunur). Verilmeyen parametre
+  gönderilmez, varsayılanını hub doldurur. Kısaltılmış bayrak kabul edilmez.
+- `--out` varsayılanı bulunulan klasör; yoksa oluşturulur. Var olan dosyanın üzerine
+  yazılmaz: zip'teki yollardan biri `--out`'ta zaten varsa sonuç
+  `<out>/<öğe>-<kısa-kimlik>/` altına açılır (kısa kimlik: iş kimliğinin son 8 karakteri,
+  küçük harf). Hedefin dışına çıkan zip yolu reddedilir (`5`).
+- CLI sonucu açınca işi hub'dan siler (`DELETE /api/jobs/{id}`); `MSHUB_JOB_RETENTION`
+  yalnız indirilmemiş sonuçlar içindir.
+- Ctrl+C iş beklerken: kuyruktaki iş iptal edilir; çalışan iş hub'da sürer (çalışan iş
+  durdurulamaz). Çıkış `130`.
+- `open` / `start`: imaj yoksa ve ağırlıklar tamsa önce derleme işini ilerlemesiyle
+  gösterir, sonra başlatır (`POST …/start`). `open` adresi varsayılan tarayıcıda açar;
+  modelde `open` kullanım hatasıdır.
+- Çıkış kodları: `0` tamam, `2` kullanım / hatalı parametre, `3` hub'a ulaşılamıyor
+  (ipucu: `make up`), `4` kabul hatası (ağırlık, VRAM, bağlama), `5` iş başarısız,
+  `130` Ctrl+C. Hub hata kodlarının eşlemesi §4'teki tabloda.
+- İlerleme ve hatalar stderr'e, sonuçlar stdout'a. `--json` stdout'a
+  `{"job": <iş durumu nesnesi>, "out": <klasör | null>, "files": [<yollar>]}` basar
+  (ASCII'ye kaçışlı); iş başarısızsa da basılır.
 
 ## 6. Docker kuralları
 

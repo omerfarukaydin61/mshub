@@ -52,6 +52,7 @@ validate-manifests: ## services/*/mshub.yaml'ları hub'ın modeliyle doğrula
 test: ## Bileşenlerin birim testleri
 	cd mshub-hub && uv run --quiet pytest -q
 	cd services/echo && uv run --quiet pytest -q
+	cd mshub-cli && uv run --quiet pytest -q
 
 test-integration: ## Hub'ın gerçek Docker'a karşı testleri (echo kopyaları; test imajı sonra silinir)
 	$(COMPOSE) --profile test run --rm --build hub-test; status=$$?; \

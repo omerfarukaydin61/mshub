@@ -99,12 +99,15 @@ konuşur. Tek istisna, hub'ın döndürdüğü arayüz adresini tarayıcının a
 4. Hub işi worker'a iletir (`POST /api/infer`, multipart), dönen zip'i işler dizininde
    saklar. Öğenin boşta sayacı yeniden başlar.
 5. CLI `GET /api/jobs/<id>`'yi yoklar (durum değişimlerini basar), sonra
-   `GET /api/jobs/<id>/result`'ı indirir ve `--out`'a (varsayılan: bulunulan klasör) açar.
+   `GET /api/jobs/<id>/result`'ı indirir, `--out`'a (varsayılan: bulunulan klasör) var
+   olan dosyaların üzerine yazmadan açar ve işi hub'dan siler.
 
 ### `mshub open <uygulama>`
 
-3a–3d adımlarının aynısı (portu `127.0.0.1:<host_port>`'a yayınlayarak). Sonra hub
-arayüz adresini döner, CLI onu varsayılan tarayıcıda açar. Uygulamaların işi yoktur.
+İmaj yoksa CLI önce derleme işini başlatır ve ilerlemesini gösterir (ağırlıklar eksikse
+atlar; hub zaten derlemeden reddeder). Sonra `POST /api/entries/<ad>/start`: 3a–3d
+adımlarının aynısı (portu `127.0.0.1:<host_port>`'a yayınlayarak). Hub arayüz adresini
+döner, CLI onu varsayılan tarayıcıda açar. Uygulamaların işi yoktur.
 
 ### Boşta toplama ve tahliye
 

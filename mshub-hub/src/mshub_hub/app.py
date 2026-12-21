@@ -12,7 +12,13 @@ from typing import Any
 
 import httpx2
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    PlainTextResponse,
+    Response,
+    StreamingResponse,
+)
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 
@@ -178,8 +184,13 @@ def create_app(
         return {"state": sup.state_of(name, m, images)}
 
     @app.get("/api/entries/{name}/logs", response_class=PlainTextResponse)
-    async def logs(name: str, request: Request, tail: int = 200) -> str:
-        return await request.app.state.sup.logs(name, tail)
+    async def logs(name: str, request: Request, tail: int = 200, follow: bool = False) -> Response:
+        sup: Supervisor = request.app.state.sup
+        if follow:
+            # Eşzamanlı üreteç; Starlette onu iş parçacığında tüketir.
+            stream = await sup.follow_logs(name, tail)
+            return StreamingResponse(stream, media_type="text/plain; charset=utf-8")
+        return PlainTextResponse(await sup.logs(name, tail))
 
     @app.get("/api/ps")
     def ps(request: Request) -> dict[str, Any]:

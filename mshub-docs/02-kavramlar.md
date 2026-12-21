@@ -68,8 +68,8 @@ Bir modelde tek bir çıkarım isteği.
 
 Bir modelin manifestte tanımlı tek girdisi: `name`, `type`, `required`, `default`, `help`,
 isteğe bağlı `choices`. CLI'da `--<name>` bayrağı olur. Tipler: `file`, `string`, `int`,
-`float`, `bool`, `enum`, `floats` (virgülle ayrılmış sayılar, ör. kutu `x1,y1,x2,y2`),
-`json`. `file` parametreleri yüklenir; diğerleri params JSON'unda gider.
+`float`, `bool`, `enum`, `floats` (sayı listesi, ör. kutu `x1,y1,x2,y2`; CLI'da virgülle ya
+da boşlukla ayrı), `json`. `file` parametreleri yüklenir; diğerleri params JSON'unda gider.
 
 ### Bağlama (mount)
 

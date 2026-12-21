@@ -25,7 +25,7 @@ altındadır; bu dosya yalnız çalıştırma özetidir. Her oturumda:
 |---|---|---|---|
 | `mshub-docs` | tek kaynak belgeler | markdown | — |
 | `mshub-hub` | katalog, derleme, yaşam döngüsü, GPU hakemliği, işler, boşta toplama; Docker'la konuşan tek süreç | Python 3.12 / FastAPI + docker SDK | compose servisi, `127.0.0.1:${MSHUB_HUB_PORT}` |
-| `mshub-cli` | `mshub` komutu; hub'ın ince HTTP istemcisi | Python / httpx + rich | host'a `uv tool install` |
+| `mshub-cli` | `mshub` komutu; hub'ın ince HTTP istemcisi | Python / httpx2 + rich | host'a `uv tool install` |
 | `services/echo` | CPU test öğesi; worker sözleşmesinin referansı | Python / FastAPI | hub oluşturur |
 | `services/sam3` | SAM 3 segmentasyonu (GPU) | Python / PyTorch cu132 | hub oluşturur |
 | `services/hunyuan3d` | Hunyuan3D-2 görüntü → 3B (GPU) | Python / PyTorch cu132 | hub oluşturur |
@@ -65,12 +65,14 @@ Hub Docker soketini tutar; portu yalnız `127.0.0.1`'e yayınlanır, başka yere
 ## Bileşen başı geliştirme
 
 ```bash
-make test                     # hub + echo birim testleri
+make test                     # hub + echo + CLI birim testleri
 make test-integration         # hub'ı gerçek Docker'a karşı dener (echo kopyaları; Docker + mshub ağı gerekir)
 make validate-manifests       # services/*/mshub.yaml → hub'ın manifest modeli
 make schema                   # manifest modeli değişince: mshub-docs/semalar/manifest.schema.json
 cd mshub-hub && uv sync && uv run pytest
 cd services/echo && uv sync && uv run pytest
+cd mshub-cli && uv sync && uv run pytest     # taklit hub'a (httpx2 MockTransport) karşı
+uv tool install --editable ./mshub-cli       # host'taki mshub komutu; MSHUB_URL kullanıcı env'i
 ```
 
 Manifest biçimi değişirse: model (`mshub-hub/src/mshub_hub/manifest.py`) + `make schema` +

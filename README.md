@@ -28,7 +28,8 @@ mshub ps                                          # çalışanlar, kalan boşta 
 ```bash
 cp .env.example .env                        # host yollarını düzenle
 make build                                  # hub'ı derle + ayağa kaldır
-uv tool install --editable ./mshub-cli      # mshub komutu (Faz 3)
+uv tool install --editable ./mshub-cli      # mshub komutu
+setx MSHUB_URL http://127.0.0.1:7700        # bir kez; sonra yeni terminal aç
 ```
 
 Hub: `http://127.0.0.1:7700` (yalnız localhost).

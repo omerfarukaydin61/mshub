@@ -25,6 +25,12 @@ eski bir torch ister) kendi fazında gerekçesiyle sabitler.
 (buildx v0.34.1). Sürüm, Docker Desktop motoruna eşit tutulur; Docker Desktop
 güncellenince `mshub-hub/Dockerfile`'daki etiket de güncellenir.
 
+**Host'taki `mshub` komutu:** `uv tool install --editable ./mshub-cli` →
+`C:\Users\omerfarukaydin\.local\bin\mshub.exe` (uv'nin yönettiği Python 3.12). Editable
+kurulum: `mshub-cli/src`'deki değişiklik yeniden kurmadan geçerlidir; bağımlılık
+değişince komut yeniden çalıştırılır. `MSHUB_URL=http://127.0.0.1:7700` Windows kullanıcı
+env'idir (`setx`); yeni açılan terminaller görür.
+
 ## Host yolları
 
 | Amaç | Yol | Env değişkeni |
