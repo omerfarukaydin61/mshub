@@ -49,6 +49,8 @@ from mshub_cli.render import (
 )
 
 TERMINAL = {"done", "error", "cancelled"}
+FIRST_POLL_S = 0.02
+POLL_GROWTH = 1.2
 
 # argparse'ın kendi metinleri (gettext). Bulunmayan metin İngilizce kalır.
 _TR = {
@@ -107,8 +109,13 @@ def _job_failure(job: dict[str, Any]) -> CliError:
 
 
 def wait_job(ctx: Ctx, job_id: str, label: str) -> dict[str, Any]:
-    """İş bitene kadar yoklar; Ctrl+C kuyruktaki işi iptal eder."""
+    """İş bitene kadar yoklar; Ctrl+C kuyruktaki işi iptal eder.
+
+    Aralık 20 ms'den başlar, her yoklamada 1,2 katına çıkar, `poll_s`'de durur: sıcak bir
+    model işi ~0,2 sn sürer, sabit 250 ms'lik aralık bitişten sonra boş bekletirdi.
+    """
     started = time.monotonic()
+    delay = min(FIRST_POLL_S, ctx.poll_s)
     try:
         with ctx.err.status(Text(f"{label}: gönderildi")) as status:
             while True:
@@ -118,7 +125,8 @@ def wait_job(ctx: Ctx, job_id: str, label: str) -> dict[str, Any]:
                 message = f" — {job['message']}" if job.get("message") else ""
                 elapsed = time.monotonic() - started
                 status.update(Text(f"{label}: {job['state']}{message} ({elapsed:.0f} sn)"))
-                ctx.sleep(ctx.poll_s)
+                ctx.sleep(delay)
+                delay = min(delay * POLL_GROWTH, ctx.poll_s)
     except KeyboardInterrupt:
         try:
             ctx.client.request("DELETE", f"/api/jobs/{job_id}")
@@ -391,8 +399,11 @@ def main(
     """`transport`, `browser`, `sleep` testler içindir."""
     argv = sys.argv[1:] if argv is None else argv
     env = os.environ if env is None else env
-    for stream in (sys.stdout, sys.stderr):  # yönlendirilmiş çıktı: Türkçe karakterler bozulmasın
-        if not stream.isatty() and hasattr(stream, "reconfigure"):
+    # Yönlendirilmiş çıktı (dosya, boru, NUL) cp1252 olabilir: Türkçe karakterler hata vermesin.
+    # NUL Windows'ta isatty() True döner; ölçüt bu yüzden kodlamadır (gerçek konsol zaten UTF-8).
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if encoding != "utf8" and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     err = Console(stderr=True, highlight=False, soft_wrap=True)
     parser = _parser()

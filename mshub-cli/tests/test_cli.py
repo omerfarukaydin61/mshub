@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 
 import httpx2
 import pytest
@@ -389,3 +390,36 @@ def test_help_keeps_angle_brackets(cli, hub):
     assert code == 0 and "files/<ad>" in out
     code, out, _ = cli("info", "echo")
     assert "files/<ad>" in out and "echo — test öğesi" in out
+
+
+class _NulLikeStream(io.TextIOWrapper):
+    """Windows'ta NUL: isatty() True ama kodlama cp1252."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def test_help_to_non_utf8_tty_does_not_crash(monkeypatch):
+    out = _NulLikeStream(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(sys, "stderr", _NulLikeStream(io.BytesIO(), encoding="cp1252"))
+    assert main(["--help"], env={}) == 0
+    out.flush()
+    assert "kullanım" in out.buffer.getvalue().decode("utf-8")
+
+
+def test_polling_starts_fast_and_backs_off(hub, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    hub.script = ["queued"] * 20 + ["running", "done"]
+    delays: list[float] = []
+    code = main(
+        ["run", "echo", "--msg", "x"],
+        env={"MSHUB_URL": "http://hub.test"},
+        transport=httpx2.MockTransport(hub.handler),
+        poll_s=0.25,
+        sleep=delays.append,
+    )
+    assert code == 0, capsys.readouterr().err
+    assert delays[0] == pytest.approx(0.02)
+    assert delays == sorted(delays)
+    assert max(delays) == pytest.approx(0.25)

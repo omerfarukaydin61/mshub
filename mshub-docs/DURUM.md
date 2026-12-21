@@ -4,10 +4,18 @@ Son güncelleme: 2026-12-21
 
 ## Aktif faz
 
-**Faz 4: sam3 öğesi** 🟨. Kullanıcı onayladı (2026-12-21); görevler ayrıntılandırılıyor.
+**Faz 5: comfyui öğesi** 🟨. Kullanıcı onayladı (2026-12-21); görevler ayrıntılandırılıyor.
 
 ## Son yapılan
 
+- **Faz 4 bitti, commit `v0.0.5` (2026-12-21)** — ayrıntı:
+  [04-yol-haritasi.md](04-yol-haritasi.md#faz-4--sam3-öğesi) Sonuç.
+  - Cache'te `facebook/sam3.1` vardı. Karar 0009: resmi `sam3` paketinin görüntü yolu,
+    noktasız (kullanıcı seçti); torch 2.10.0+cu128.
+  - `services/sam3` worker'ı, manifest, 19 test. Canlı: soğuk 39–52 sn, sıcak ek yük
+    560–620 ms, tepe VRAM ≈ 5,5 GB, boşta kalınca VRAM boşaldı.
+  - Ölçerken: hub'da tek öğe durumu 310 → 40 ms (`image_exists`); CLI yoklaması
+    hızlandı; CLI'ın `NUL`'a `--help` kodlama hatası düzeldi.
 - **Faz 3 bitti, commit `v0.0.4` (2026-12-21)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-3--cli--yürüyen-iskelet) Sonuç.
   - `mshub` host'a kuruldu (`uv tool install --editable`), `MSHUB_URL` kullanıcı env'i.
@@ -25,9 +33,8 @@ Son güncelleme: 2026-12-21
 
 ## Sıradaki adım
 
-1. Faz 4: SAM 3'ün HF repo kimliğini ve çıkarım kütüphanesini güncel belgelerden doğrula;
+1. Faz 5: ComfyUI klasörünü (sürüm, custom node'lar, gereksinimler, modeller) incele;
    görevleri ayrıntılandır.
-2. Kullanıcı: SAM 3 lisansını kabul edip ağırlıkları indirmek.
 
 ## Ertelenen
 
@@ -44,10 +51,11 @@ Son güncelleme: 2026-12-21
   motor sürümüne çekilir (06-ortam).
 - Çalışan öğeye sonradan verilen `--keep` yalnız bellekte durur; hub yeniden başlarsa
   konteynerin oluşturma anındaki boşta süresi geri gelir.
+- `sam3` imajı ortak torch tabanını kullanmaz (karar 0009). `sam3` commit'i değişirse
+  3.1 checkpoint'inin anahtar uyumu yeniden denetlenir (worker uymazsa açılışta çıkar).
 - Hub `/src`'yi salt-okur görür; `.env` de oradadır. `.env`'e sır girerse hub'ın onu
   okumadığından emin olunmalı.
 
 ## Açık sorular
 
-- SAM 3 ve Hunyuan3D-2'nin tam HF repo kimlikleri ve çıkarım kütüphaneleri (?). Faz 4
-  ve 6 başında doğrulanır.
+- Hunyuan3D-2'nin tam HF repo kimliği ve çıkarım kütüphanesi (?). Faz 6 başında doğrulanır.

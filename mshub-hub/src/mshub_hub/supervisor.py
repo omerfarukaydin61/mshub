@@ -124,13 +124,15 @@ class Supervisor:
     def _lock(self, name: str) -> asyncio.Lock:
         return self._locks.setdefault(name, asyncio.Lock())
 
-    def state_of(self, name: str, manifest: Manifest | None, images: set[str]) -> str:
+    def state_of(self, name: str, manifest: Manifest | None, built: bool) -> str:
+        """`built`: öğenin imajı var mı. Tek öğe için `backend.image_exists` (~20 ms),
+        bütün katalog için tek `backend.images` çağrısı (~300 ms, Docker Desktop) kullanılır."""
         if manifest is None:
             return "invalid"
         rt = self.runtime.get(name)
         if rt is not None:
             return rt.state
-        return "built" if manifest.image in images else "absent"
+        return "built" if built else "absent"
 
     def vram_used(self) -> float:
         return sum(rt.vram_gb for rt in self.runtime.values() if rt.state in ACTIVE)

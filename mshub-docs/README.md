@@ -37,6 +37,7 @@ dışında mimari anlatım tutulmaz (rol, çalıştırma, env tablosu, uçlar); 
 | [0006](kararlar/0006-gpu-paylasimi.md) | Tek GPU bir VRAM bütçesiyle paylaşılır; boştaki modeller LRU tahliye edilir, uygulamalar yalnız istekle | kabul edildi |
 | [0007](kararlar/0007-her-yerde-python.md) | Hub, CLI ve worker'lar Python; ortak worker kütüphanesi yok; CLI host aracı | kabul edildi |
 | [0008](kararlar/0008-comfyui-mevcut-klasor.md) | ComfyUI masaüstündeki mevcut klasörden bağlanarak çalışır; imaj yalnız çalışma ortamını verir | kabul edildi |
+| [0009](kararlar/0009-sam3-1-goruntu-yolu.md) | sam3 öğesi SAM 3.1 ağırlıklarını resmi `sam3` paketinin görüntü yoluyla çalıştırır; nokta istemi yok | kabul edildi |
 
 ## Belge kuralları
 

@@ -298,3 +298,15 @@ def test_follow_logs(client, backend):
     client.post("/api/entries/echo/start", json={})
     client.post("/api/entries/echo/stop")
     assert client.get("/api/entries/gui/logs?follow=true").json()["code"] == "not_running"
+
+
+def test_single_entry_state_does_not_list_all_images(client, backend, monkeypatch):
+    # Docker Desktop'ta images.list ~300 ms; tek öğe için image_exists yeter (sıcak run yolu).
+    def boom():
+        raise AssertionError("tek öğe için bütün imajlar listelenmemeli")
+
+    monkeypatch.setattr(backend, "images", boom)
+    assert client.get("/api/catalog/echo").json()["state"] == "absent"
+    backend.tags.add("mshub-echo:0.1.0")
+    assert client.get("/api/catalog/echo").json()["state"] == "built"
+    assert client.post("/api/entries/echo/stop").json() == {"state": "built"}

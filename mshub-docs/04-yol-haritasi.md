@@ -15,8 +15,8 @@
 | 1 | Sözleşmeler + echo öğesi | ✅ |
 | 2 | Hub | ✅ |
 | 3 | CLI + yürüyen iskelet | ✅ |
-| 4 | sam3 öğesi | 🟨 |
-| 5 | comfyui öğesi | ⬜ |
+| 4 | sam3 öğesi | ✅ |
+| 5 | comfyui öğesi | 🟨 |
 | 6 | hunyuan3d öğesi | ⬜ |
 | 7 | Ertelenmiş işler | ⬜ |
 
@@ -290,20 +290,68 @@ doğrulanmış.
 
 ## Faz 4 — sam3 öğesi
 
-**Amaç:** `mshub run sam3` ile metin / kutu / nokta istemiyle görüntü segmentasyonu.
+**Amaç:** `mshub run sam3` ile metin ya da örnek kutu istemiyle görüntü segmentasyonu
+([kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)).
 
-**Görevler** (faz başlarken ayrıntılandırılır)
-- [ ] **Kullanıcı:** Hugging Face'te SAM 3 lisansını kabul eder ve ağırlıkları indirir
-      (`hf download facebook/sam3` (?); tam repo kimliği faz başında doğrulanır).
-- [ ] Çıkarım kütüphanesini (resmi `sam3` paketi mi `transformers` mı) güncel belgelere
-      bakarak seç; sürümleri sabitle; sözleşmeyi gerçekleyen worker.
-- [ ] Çıktılar: `result.json`, `masks/<i>.png`, `overlay.png`; `vram_gb` ölçülür.
+**Görevler**
+- [x] Ağırlık: kullanıcının cache'inde `facebook/sam3.1` var; repo kimliği ve
+      `sam3.1_multiplex.pt` doğrulandı.
+- [x] Kütüphane seçimi: resmi `sam3` paketi (Transformers entegrasyonu yok); görüntü yolu,
+      nokta istemi ve torch sürümü denendi → karar 0009 (kullanıcı onayladı).
+- [x] `services/sam3` worker'ı:
+      - `uv` projesi: torch 2.10.0 cu128 index'ten, `sam3` commit'e sabitli; ağır
+        bağımlılıklar yalnız Linux'ta (host'ta birim testleri koşsun diye);
+      - model arka planda yüklenir, `/healthz` o sırada 503; checkpoint anahtar uyumu
+        denetlenir (yalnız `convs.3` eksik olabilir);
+      - istemler `--prompt`, `--box`, `--exclude`, `--threshold`; EXIF yönü uygulanır;
+      - çıktılar `result.json`, `masks/<i>.png`, `overlay.png`.
+- [x] Manifest: `weights` → `facebook/sam3.1` (`allow_patterns`), parametreler ve örnekler
+      karar 0009'a göre; `vram_gb` ölçülür.
+- [x] Testler: taklit segmentleyiciyle birim testleri (istek doğrulama, zip, maskeler,
+      bindirme); `make test`'e eklenir.
+- [x] Canlı ölçüm: soğuk başlangıç, sıcak çağrıda mshub'ın eklediği süre, boşta kalma
+      sonrası VRAM (`nvidia-smi`).
 
 **Bitti sayılma kriteri**
 - [00-amac-ve-kapsam.md](00-amac-ve-kapsam.md#başarı-ölçütleri)'deki sam3 başarı
   ölçütleri ölçülmüş olarak sağlanır.
 
-**Sonuç:** —
+**Sonuç:** (2026-12-21) Bitti kriterlerinin hepsi sağlandı.
+- Ağırlık ve yol: kullanıcının cache'indeki `facebook/sam3.1`, resmi `sam3` paketinin
+  görüntü modeliyle ([kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)).
+  - Denenip bırakılanlar: nokta istemi (3.1'in izleyici ağırlıkları uymuyor), resmi 3.1
+    video tahmincisi (bu commit'te kırık), ortak torch 2.16 tabanı (`torch.jit.script` yok).
+  - Kullanıcı seçti: noktasız; istemler `--prompt`, `--box`, `--exclude`, `--threshold`.
+- `services/sam3`:
+  - `uv` projesi; torch 2.10.0+cu128 ve `sam3@8a0d491` yalnız Linux'ta, host'ta yalnız
+    sözleşme katmanı;
+  - `setuptools<82` (sam3 `pkg_resources` kullanıyor; 82'de kaldırıldı);
+  - iki aşamalı Dockerfile (git yalnız derlemede); imaj 12,1 GB; hub ile derleme 7 dk 56 sn.
+- Worker: model arka planda yüklenir (`/healthz` 503). Checkpoint anahtarları denetlenir:
+  1166 tensör yüklendi, 36'sı kullanılmadı, izinli 4 eksik (`convs.3`).
+  - bf16 autocast; EXIF yönü uygulanır;
+  - örnekler skora göre azalan; `result.json` + `masks/<id>.png` + `overlay.png`
+    (maske, kutu, `id skor` etiketi).
+- Testler: sam3 19 birim testi (taklit segmentleyici); `make test`'e eklendi.
+- Canlı ölçüm (yeni `powershell.exe`, `%USERPROFILE%\Pictures`):
+  - soğuk `mshub run sam3 --image … --prompt wheel` → 4 tekerlek (0,95–0,88): 52 sn ilk,
+    39 sn ikinci (model yükleme 34,6 sn; 3,5 GB checkpoint Windows bind mount'tan);
+  - sıcak, 800x534: model 180–200 ms, toplam 760–800 ms → **mshub'ın ek yükü
+    560–620 ms** (~360'ı CLI sürecinin açılışı);
+  - 12 MP görüntü: uçtan uca 1,9–2,4 sn;
+  - VRAM: yüklü 3,8 GB, çıkarımda tepe ≈ 5,5 GB (12 MP'de de) → `vram_gb: 6`;
+  - `--keep 1m` sonrası toplayıcı durdurdu; VRAM 1659 MiB'e döndü (başlangıç 1660);
+  - kutu örneği: bir poşetin kutusu → 4 poşetin hepsi (0,96–0,86);
+  - istem yokken çıkış 2 ve Türkçe mesaj.
+- Ölçerken bulunan ve düzeltilen:
+  - hub: tek öğenin durumu için bütün imajlar listeleniyordu. Docker Desktop'ta
+    `images.list` ~300 ms sürüyor; artık `image_exists` (~20 ms) kullanılıyor.
+    `GET /api/catalog/<ad>` 310 → 40 ms. Hub 77 test.
+  - CLI: iş yoklaması 20 ms'den başlayıp 1,2 katına çıkıyor (sabit 250 ms yerine).
+  - CLI: `NUL`'a yönlendirilen `--help` cp1252 hatası veriyordu; ölçüt artık `isatty`
+    değil akışın kodlaması. CLI 33 test.
+- Kalıntılar: `Pictures`'taki deneme dosyaları silindi.
+- Faz 4 commit'i `v0.0.5`; kullanıcı Faz 5'i onayladı (2026-12-21).
 
 ---
 
@@ -352,6 +400,7 @@ node'larıyla açar ([kararlar/0008](kararlar/0008-comfyui-mevcut-klasor.md)).
 Bekleyen işler havuzu; bitti kriteri yok. Bir iş yapılmadan önce gerçek bir faza taşınır.
 
 - SAM 3 video segmentasyonu / takibi.
+- `facebook/sam3` ile nokta ve tek nesne kutusu istemi (karar 0009'da 3.1'de yok).
 - HF cache'te zaten olanlardan yeni öğeler (Z-Image-Turbo, Video-Depth-Anything,
   Gemma 4, LTX).
 - Hub'ı açan bir MCP sunucusu; Claude öğeleri araç olarak çağırabilsin.

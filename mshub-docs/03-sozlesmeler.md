@@ -23,21 +23,21 @@ kataloğu bozmaz: öğe `mshub ls`'te `invalid` durumu ve hatasıyla görünür.
 name: sam3                     # = dizin adı (services/sam3); [a-z][a-z0-9-]*
 kind: model                    # model | app
 version: 0.1.0                 # imaj etiketi: mshub-sam3:0.1.0
-title: SAM 3 — istemle kavram segmentasyonu
-summary: Bir kavramın görüntüdeki her örneğini metin, kutu ya da nokta istemiyle ayırır.
+title: SAM 3.1 — istemle kavram segmentasyonu
+summary: Bir kavramın görüntüdeki her örneğini metin ya da örnek kutu istemiyle ayırır.
 description: |                 # uzun yardım, markdown; `mshub info` gösterir
   …
 tags: [segmentation, image]
 
 gpu: true                      # tüm GPU'ları iste (Docker device request)
-vram_gb: 8                     # tahmin, hakem kullanır; öğe başına ölçülür
+vram_gb: 6                     # hakem kullanır; öğe başına ölçülür
 port: 8000                     # worker'ın / uygulama arayüzünün konteyner portu
 idle_timeout: 10m              # süre | never   (uygulamalar: varsayılan never)
 startup_timeout: 5m            # oluşturmadan healthz 200'e azami süre
 
 weights:                       # HF cache'te denetlenir; mshub asla indirmez
-  - repo: facebook/sam3
-    # allow_patterns: ["*.safetensors", "*.json"]   # isteğe bağlı, hf komutunda gösterilir
+  - repo: facebook/sam3.1
+    allow_patterns: [sam3.1_multiplex.pt]   # isteğe bağlı, hf komutunda --include olur
 
 mounts:
   - name: hf_cache             # host yolu MSHUB_MOUNT_HF_CACHE'ten (HF hub cache)
@@ -49,6 +49,7 @@ mounts:
 env:                           # konteynerin sabit env'i (sır yok)
   HF_HUB_CACHE: /hf/hub
   HF_HUB_OFFLINE: "1"
+  MSHUB_SAM3_REPO: facebook/sam3.1
 
 params:                        # yalnız modeller
   - name: image

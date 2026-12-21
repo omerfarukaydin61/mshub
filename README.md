@@ -18,7 +18,7 @@ mshub ps                                          # çalışanlar, kalan boşta 
 | `mshub-hub` | sürekli açık hub: katalog, derleme, yaşam döngüsü, GPU hakemliği, işler |
 | `mshub-cli` | `mshub` komutu (host aracı) |
 | `services/echo` | CPU test öğesi |
-| `services/sam3` | SAM 3 segmentasyonu |
+| `services/sam3` | SAM 3.1 segmentasyonu |
 | `services/hunyuan3d` | Hunyuan3D-2 görüntü → 3B |
 | `services/comfyui` | mevcut ComfyUI klasörünün çalışma ortamı |
 | `mshub-docs` | belgeler — buradan başlayın: [mshub-docs/README.md](mshub-docs/README.md) |

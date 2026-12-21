@@ -19,7 +19,11 @@ CUDA: **13.3** (nvidia-smi "CUDA UMD Version") — CUDA 13.4/13.5 imajları bu s
 **Sabitlenen GPU taban imajı:** `pytorch/pytorch:2.16.0-cuda13.2-cudnn9-runtime` (3,5 GB).
 Doğrulandı (2026-12-21, Spike A): `torch 2.16.0+cu132`, cihaz `(12, 0)`, arch listesinde
 `sm_120`, GPU'da matmul çalıştı. Bir öğe başka bir taban isterse (ör. bir CUDA eklentisi
-eski bir torch ister) kendi fazında gerekçesiyle sabitler.
+eski bir torch ister) kendi fazında gerekçesiyle sabitler. Böyle sabitleyen öğeler:
+
+| Öğe | Torch | Gerekçe |
+|---|---|---|
+| `sam3` | 2.10.0+cu128 (uv, PyTorch cu128 index'i; `python:3.12` uv imajı) | `sam3`, torch 2.16'da kaldırılan `torch.jit.script`'i kullanır; Meta'nın denediği sürüm ([kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)) |
 
 **Hub imajındaki docker CLI:** `docker:29.5.2-cli`'dan kopyalanan `docker` + `docker-buildx`
 (buildx v0.34.1). Sürüm, Docker Desktop motoruna eşit tutulur; Docker Desktop
@@ -56,7 +60,9 @@ Spike B; konteyner içinden docker SDK `Mount(type="bind")` + GPU device request
   `Lightricks/LTX-2.3-22b-IC-LoRA-Union-Control`, `depth-anything/Video-Depth-Anything-Small`.
 - **Boş ya da yalnız refs:** `Kijai/sam2-safetensors`, `Tongyi-MAI/Z-Image-Turbo`,
   `google/gemma-4-E2B-it`.
-- **Yok:** SAM 3, Hunyuan3D-2. Kullanıcı bunları Faz 4 ve 6'dan önce indirir.
+- **Faz 4'te görüldü (2026-12-21):** `facebook/sam3.1` (`sam3.1_multiplex.pt`, 3,5 GB);
+  `facebook/sam3` yok ([kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)).
+- **Yok:** Hunyuan3D-2. Kullanıcı onu Faz 6'dan önce indirir.
 
 ## ComfyUI klasörü
 

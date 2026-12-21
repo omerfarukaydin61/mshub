@@ -27,7 +27,7 @@ altındadır; bu dosya yalnız çalıştırma özetidir. Her oturumda:
 | `mshub-hub` | katalog, derleme, yaşam döngüsü, GPU hakemliği, işler, boşta toplama; Docker'la konuşan tek süreç | Python 3.12 / FastAPI + docker SDK | compose servisi, `127.0.0.1:${MSHUB_HUB_PORT}` |
 | `mshub-cli` | `mshub` komutu; hub'ın ince HTTP istemcisi | Python / httpx2 + rich | host'a `uv tool install` |
 | `services/echo` | CPU test öğesi; worker sözleşmesinin referansı | Python / FastAPI | hub oluşturur |
-| `services/sam3` | SAM 3 segmentasyonu (GPU) | Python / PyTorch cu132 | hub oluşturur |
+| `services/sam3` | SAM 3.1 segmentasyonu (GPU) | Python / PyTorch 2.10 cu128 (karar 0009) | hub oluşturur |
 | `services/hunyuan3d` | Hunyuan3D-2 görüntü → 3B (GPU) | Python / PyTorch cu132 | hub oluşturur |
 | `services/comfyui` | mevcut ComfyUI klasörünün çalışma ortamı (GPU, arayüz :8188) | Python / PyTorch cu132 | hub oluşturur |
 

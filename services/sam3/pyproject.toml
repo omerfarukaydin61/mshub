@@ -1,0 +1,60 @@
+[project]
+name = "mshub-sam3"
+version = "0.1.0"
+description = "mshub sam3 öğesi: SAM 3.1 ile metin / örnek kutu istemli görüntü segmentasyonu"
+requires-python = ">=3.12,<3.13"
+# Model bağımlılıkları yalnız Linux'ta (konteyner). Host'ta (Windows) yalnız sözleşme
+# katmanı kurulur; birim testleri taklit segmentleyiciyle koşar.
+dependencies = [
+    "fastapi>=0.168.3",
+    "numpy>=1.26,<2",
+    "pillow>=12.0.0",
+    "python-multipart>=0.0.37",
+    "uvicorn[standard]>=0.58.0",
+    "torch==2.10.0 ; sys_platform == 'linux'",
+    "torchvision==0.25.0 ; sys_platform == 'linux'",
+    "sam3 ; sys_platform == 'linux'",
+    "einops>=0.8.2 ; sys_platform == 'linux'",
+    "huggingface-hub>=1.0 ; sys_platform == 'linux'",
+    "psutil>=7.0 ; sys_platform == 'linux'",
+    "pycocotools>=2.0.11 ; sys_platform == 'linux'",
+    # sam3.model_builder `import pkg_resources` yapar; setuptools 82'de kaldırıldı.
+    "setuptools>=80,<82 ; sys_platform == 'linux'",
+]
+
+[project.scripts]
+mshub-sam3 = "mshub_sam3.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32'",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+# Karar 0009: 3.1 checkpoint'inin görüntü modeline anahtar uyumu bu commit'te denendi.
+sam3 = { git = "https://github.com/facebookresearch/sam3", rev = "8a0d491a3db545df8ef4a72893a01dbb5de8a33d" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

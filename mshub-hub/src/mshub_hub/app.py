@@ -131,7 +131,7 @@ def create_app(
                     "title": m.title,
                     "summary": m.summary,
                     "tags": m.tags,
-                    "state": sup.state_of(name, m, images),
+                    "state": sup.state_of(name, m, m.image in images),
                     "weights": (
                         "n/a"
                         if not weights
@@ -151,10 +151,10 @@ def create_app(
         m = entry.manifest
         if m is None:
             return {"name": name, "state": "invalid", "error": entry.error}
-        images = await asyncio.to_thread(request.app.state.backend.images)
+        built = await asyncio.to_thread(request.app.state.backend.image_exists, m.image)
         return {
             **m.model_dump(mode="json"),
-            "state": request.app.state.sup.state_of(name, m, images),
+            "state": request.app.state.sup.state_of(name, m, built),
             "weights": [w.to_dict() for w in catalog.weights(m)],
             "image": m.image,
             "idle_seconds": m.idle_seconds,
@@ -180,8 +180,8 @@ def create_app(
         sup: Supervisor = request.app.state.sup
         await sup.stop(name)
         m = request.app.state.catalog.manifest(name)
-        images = await asyncio.to_thread(request.app.state.backend.images)
-        return {"state": sup.state_of(name, m, images)}
+        built = await asyncio.to_thread(request.app.state.backend.image_exists, m.image)
+        return {"state": sup.state_of(name, m, built)}
 
     @app.get("/api/entries/{name}/logs", response_class=PlainTextResponse)
     async def logs(name: str, request: Request, tail: int = 200, follow: bool = False) -> Response:

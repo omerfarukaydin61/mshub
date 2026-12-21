@@ -34,7 +34,8 @@ boş kalır.
 ## Kapsam (ilk sürüm)
 
 - Hub servisi (`mshub-hub`), CLI (`mshub-cli`) ve CPU test öğesi (`services/echo`).
-- Model öğeleri: **sam3** (metin / kutu / nokta istemiyle görüntü segmentasyonu) ve
+- Model öğeleri: **sam3** (SAM 3.1; metin ya da örnek kutu istemiyle görüntü
+  segmentasyonu, [kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)) ve
   **hunyuan3d** (Hunyuan3D-2: görüntü → 3B mesh; doku sonraki adım).
 - Uygulama öğesi: **comfyui**, masaüstündeki mevcut ComfyUI klasöründen.
 - Tek makine: bu Windows 11 PC, Docker Desktop (WSL2), tek RTX 5070 Ti 16 GB.
@@ -57,7 +58,7 @@ boş kalır.
   `mshub run sam3 --image x.jpg --prompt "<kavram>"` maskeleri, bindirme görüntüsünü ve
   JSON'u o klasöre yazar.
   - Soğuk başlangıç (konteyner kapalı, ağırlıklar cache'te): RTX 5070 Ti'de **2 dk**
-    içinde biter (?). Faz 4'te ölçülecek.
+    içinde biter (Faz 4'te ölçüldü: 39–52 sn).
   - Sıcak çağrı (konteyner açık): mshub'ın modelin kendi çıkarım süresine eklediği iş
     yükü **< 1 sn**.
 - Boşta kalma süresi dolunca model konteyneri kalkar ve VRAM'i boşalır (`nvidia-smi`).

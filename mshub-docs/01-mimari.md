@@ -32,7 +32,7 @@
 | [`mshub-hub`](../mshub-hub) | servis | Katalog, derleme, yaşam döngüsü, GPU hakemliği, işler, boşta toplama. Docker'la konuşan tek süreç | compose servisi, sürekli açık |
 | [`mshub-cli`](../mshub-cli) | host aracı | `mshub` komutu; hub'ın ince HTTP istemcisi; girdileri yükler, sonuçları indirir, tarayıcıyı açar | host'a `uv tool install` ile kurulur |
 | [`services/echo`](../services/echo) | model öğesi (CPU) | Test öğesi: parametreleri ve dosyaları geri döndürür, istenirse bekler / hata verir. Tüm yaşam döngüsünü GPU ve ağırlık olmadan çalıştırır | hub oluşturur |
-| [`services/sam3`](../services/sam3) | model öğesi (GPU) | SAM 3 segmentasyonu | hub oluşturur |
+| [`services/sam3`](../services/sam3) | model öğesi (GPU) | SAM 3.1 segmentasyonu | hub oluşturur |
 | [`services/hunyuan3d`](../services/hunyuan3d) | model öğesi (GPU) | Hunyuan3D-2 görüntü → 3B | hub oluşturur |
 | [`services/comfyui`](../services/comfyui) | uygulama öğesi (GPU) | Masaüstündeki mevcut klasörün etrafında ComfyUI çalışma ortamı | hub oluşturur |
 | [`mshub-docs`](.) | belgeler | Bu belge seti | — |
