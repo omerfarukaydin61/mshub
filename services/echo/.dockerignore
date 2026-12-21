@@ -13,3 +13,6 @@ __pycache__
 *.pyc
 .pytest_cache
 .ruff_cache
+
+# Testler imaja girmez
+tests

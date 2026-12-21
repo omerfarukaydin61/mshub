@@ -7,7 +7,7 @@ COMPOSE      := docker compose --env-file versions.env --env-file .env
 COMPOSE_PROD := $(COMPOSE) -f docker-compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down restart logs ps pull deploy config
+.PHONY: help build up down restart logs ps pull deploy config schema validate-manifests test
 
 help: ## Bu yardım listesini göster
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -41,3 +41,14 @@ deploy: ## Prod: çek + ayağa kaldır (kaynaktan build yok)
 
 config: ## Birleşik compose yapılandırmasını (env çözülmüş) yazdır
 	$(COMPOSE) config
+
+schema: ## Manifest JSON Schema'sını mshub-docs/semalar/'a üret (kaynak: mshub-hub modeli)
+	mkdir -p mshub-docs/semalar
+	cd mshub-hub && uv run --quiet python -m mshub_hub.schema ../mshub-docs/semalar/manifest.schema.json
+
+validate-manifests: ## services/*/mshub.yaml'ları hub'ın modeliyle doğrula
+	cd mshub-hub && uv run --quiet python -m mshub_hub.manifest $(patsubst %,../%,$(wildcard services/*/mshub.yaml))
+
+test: ## Bileşenlerin birim testleri
+	cd mshub-hub && uv run --quiet pytest -q
+	cd services/echo && uv run --quiet pytest -q

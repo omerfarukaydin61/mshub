@@ -1,0 +1,71 @@
+# mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1
+# TASLAK (Faz 1): yardım metinleri ve parametreler. (?) işaretli değerler Faz 4'te doğrulanır.
+name: sam3
+kind: model
+version: 0.1.0
+title: SAM 3 — istemle kavram segmentasyonu
+summary: Bir kavramın görüntüdeki her örneğini metin, kutu ya da nokta istemiyle ayırır.
+description: |
+  Meta'nın Segment Anything Model 3'ü. Metin istemiyle ("car", "yellow school bus")
+  kavramın görüntüdeki **bütün** örneklerini bulur ve maskeler; kutu ya da nokta
+  istemiyle tek bir nesneyi ayırır. İstemler birlikte verilebilir.
+
+  Çıktılar: örnek başına maske PNG'si, maskelerin bindirildiği önizleme ve kutu/skor
+  bilgisini taşıyan result.json.
+
+  Ağırlıklar: Hugging Face'te erişimi kısıtlı repo; önce lisansı kabul edin, sonra
+  `mshub info sam3`'ün gösterdiği `hf download` komutunu çalıştırın.
+tags: [segmentation, image]
+
+gpu: true
+vram_gb: 8                 # (?) Faz 4'te ölçülür
+port: 8000
+idle_timeout: 10m
+startup_timeout: 5m
+
+weights:
+  - repo: facebook/sam3    # (?) repo kimliği Faz 4 başında doğrulanır
+
+mounts:
+  - name: hf_cache
+    target: /hf/hub
+    mode: ro
+
+env:
+  HF_HUB_CACHE: /hf/hub
+  HF_HUB_OFFLINE: "1"
+
+params:
+  - name: image
+    type: file
+    required: true
+    help: Girdi görüntüsü (jpg, png, webp)
+  - name: prompt
+    type: string
+    help: Ayrılacak kavram (İngilizce), ör. "car", "yellow school bus"
+  - name: box
+    type: floats
+    help: Kutu istemi, piksel cinsinden x1,y1,x2,y2
+  - name: points
+    type: json
+    help: 'Nokta istemleri: [[x, y, 1|0], ...] (1 = nesne, 0 = arka plan)'
+  - name: threshold
+    type: float
+    default: 0.5
+    help: En düşük örnek skoru; altındaki örnekler atılır
+
+outputs:
+  - path: result.json
+    help: 'Örnekler: kutu, skor, maske dosyası'
+  - path: masks/*.png
+    help: Örnek başına ikili maske (beyaz = nesne)
+  - path: overlay.png
+    help: Maskelerin bindirildiği önizleme
+
+examples:
+  - cmd: mshub run sam3 --image street.jpg --prompt "car"
+    help: Görüntüdeki bütün arabalar
+  - cmd: mshub run sam3 --image street.jpg --box 120,80,640,420
+    help: Kutunun içindeki nesne
+  - cmd: mshub run sam3 --image street.jpg --prompt "person" --threshold 0.7 --out ./maskeler
+    help: Yalnız emin olunan insanlar, ayrı klasöre

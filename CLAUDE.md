@@ -27,9 +27,9 @@ altındadır; bu dosya yalnız çalıştırma özetidir. Her oturumda:
 | `mshub-hub` | katalog, derleme, yaşam döngüsü, GPU hakemliği, işler, boşta toplama; Docker'la konuşan tek süreç | Python 3.12 / FastAPI + docker SDK | compose servisi, `127.0.0.1:${MSHUB_HUB_PORT}` |
 | `mshub-cli` | `mshub` komutu; hub'ın ince HTTP istemcisi | Python / httpx + rich | host'a `uv tool install` |
 | `services/echo` | CPU test öğesi; worker sözleşmesinin referansı | Python / FastAPI | hub oluşturur |
-| `services/sam3` | SAM 3 segmentasyonu (GPU) | Python / PyTorch cu128 | hub oluşturur |
-| `services/hunyuan3d` | Hunyuan3D-2 görüntü → 3B (GPU) | Python / PyTorch cu128 | hub oluşturur |
-| `services/comfyui` | mevcut ComfyUI klasörünün çalışma ortamı (GPU, arayüz :8188) | Python / PyTorch cu128 | hub oluşturur |
+| `services/sam3` | SAM 3 segmentasyonu (GPU) | Python / PyTorch cu132 | hub oluşturur |
+| `services/hunyuan3d` | Hunyuan3D-2 görüntü → 3B (GPU) | Python / PyTorch cu132 | hub oluşturur |
+| `services/comfyui` | mevcut ComfyUI klasörünün çalışma ortamı (GPU, arayüz :8188) | Python / PyTorch cu132 | hub oluşturur |
 
 **Öğeler (`echo`, `sam3`, `hunyuan3d`, `comfyui`) compose servisi değildir**: hub
 `services/<ad>/mshub.yaml`'ı okur, imajı o dizinden derler, konteyneri Docker API'siyle
@@ -65,10 +65,15 @@ Hub Docker soketini tutar; portu yalnız `127.0.0.1`'e yayınlanır, başka yere
 ## Bileşen başı geliştirme
 
 ```bash
-cd mshub-hub && uv sync && uv run pytest      # hub (Faz 2)
-cd mshub-cli && uv sync && uv run pytest      # CLI (Faz 3)
-cd services/echo && uv sync && uv run pytest     # echo öğesi (Faz 1)
+make test                     # hub + echo birim testleri
+make validate-manifests       # services/*/mshub.yaml → hub'ın manifest modeli
+make schema                   # manifest modeli değişince: mshub-docs/semalar/manifest.schema.json
+cd mshub-hub && uv sync && uv run pytest
+cd services/echo && uv sync && uv run pytest
 ```
+
+Manifest biçimi değişirse: model (`mshub-hub/src/mshub_hub/manifest.py`) + `make schema` +
+etkilenen manifestler + 03 §1 aynı commit'te.
 
 ## Düzenleme notları
 

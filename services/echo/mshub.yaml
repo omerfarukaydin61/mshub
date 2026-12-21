@@ -1,0 +1,50 @@
+# mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1, şema: mshub-docs/semalar/manifest.schema.json
+name: echo
+kind: model
+version: 0.1.0
+title: echo — test öğesi
+summary: Parametreleri ve girdi dosyalarını geri döner; yavaş ve başarısız işi taklit eder.
+description: |
+  GPU ve ağırlık gerektirmeyen test öğesi. Hub ve CLI'ın bütün yaşam döngüsünü
+  (derle → başlat → sağlık → iş → sonuç → boşta durdur → tahliye) saniyeler içinde
+  denemek için vardır. Worker sözleşmesinin referans gerçeklemesidir.
+tags: [test]
+
+gpu: false
+vram_gb: 0
+port: 8000
+idle_timeout: 2m
+startup_timeout: 30s
+
+env:
+  MSHUB_ECHO_LOAD_DELAY: 2s
+
+params:
+  - name: msg
+    type: string
+    help: Geri dönecek mesaj (result.json → params.msg)
+  - name: file
+    type: file
+    help: Geri dönecek dosya (files/<ad>)
+  - name: sleep
+    type: float
+    default: 0
+    help: İşi bu kadar saniye beklet (yavaş iş taklidi)
+  - name: fail
+    type: bool
+    default: false
+    help: İşi 500 ile başarısız yap (hata taklidi)
+
+outputs:
+  - path: result.json
+    help: Gelen parametreler ve dosya listesi
+  - path: files/*
+    help: Yüklenen dosyalar, değişmeden
+
+examples:
+  - cmd: mshub run echo --msg merhaba
+    help: Yalnız mesaj
+  - cmd: mshub run echo --msg merhaba --file ./ornek.txt
+    help: Dosyayı geri al
+  - cmd: mshub run echo --sleep 30
+    help: 30 sn süren bir iş (kuyruk ve meşgul durumunu görmek için)

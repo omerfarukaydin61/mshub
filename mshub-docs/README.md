@@ -22,6 +22,7 @@ dışında mimari anlatım tutulmaz (rol, çalıştırma, env tablosu, uçlar); 
 | [04-yol-haritasi.md](04-yol-haritasi.md) | Fazlar: görevler, bitti sayılma kriteri, sonuç |
 | [05-calisma-kurallari.md](05-calisma-kurallari.md) | Git, uyumluluk politikası, araçlar, test, gizlilik, oturum düzeni |
 | [06-ortam.md](06-ortam.md) | Makine: Windows + Docker Desktop, GPU, host yolları, HF cache, ComfyUI klasörü |
+| [semalar/manifest.schema.json](semalar/manifest.schema.json) | Manifest JSON Schema'sı — `make schema` üretir, elle düzenlenmez |
 | [kararlar/](kararlar/) | Karar kayıtları |
 
 ## Karar kayıtları

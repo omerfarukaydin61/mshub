@@ -1,0 +1,360 @@
+{
+  "$defs": {
+    "Example": {
+      "additionalProperties": false,
+      "properties": {
+        "cmd": {
+          "title": "Cmd",
+          "type": "string"
+        },
+        "help": {
+          "default": "",
+          "title": "Help",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "title": "Example",
+      "type": "object"
+    },
+    "Mount": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "host yolu MSHUB_MOUNT_<NAME> env'inden",
+          "title": "Name"
+        },
+        "volume": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "adlandırılmış Docker volume",
+          "title": "Volume"
+        },
+        "target": {
+          "pattern": "^/",
+          "title": "Target",
+          "type": "string"
+        },
+        "mode": {
+          "default": "ro",
+          "enum": [
+            "ro",
+            "rw"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "title": "Mount",
+      "type": "object"
+    },
+    "Output": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "help": {
+          "default": "",
+          "title": "Help",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "Output",
+      "type": "object"
+    },
+    "Param": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "CLI bayrağı --<name> olur",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "file",
+            "string",
+            "int",
+            "float",
+            "bool",
+            "enum",
+            "floats",
+            "json"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "default": {
+          "default": null,
+          "title": "Default"
+        },
+        "help": {
+          "default": "",
+          "title": "Help",
+          "type": "string"
+        },
+        "choices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "yalnız type: enum",
+          "title": "Choices"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "title": "Param",
+      "type": "object"
+    },
+    "Ui": {
+      "additionalProperties": false,
+      "properties": {
+        "host_port": {
+          "description": "127.0.0.1'e yayınlanır",
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Host Port",
+          "type": "integer"
+        },
+        "path": {
+          "default": "/",
+          "pattern": "^/",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host_port"
+      ],
+      "title": "Ui",
+      "type": "object"
+    },
+    "Weight": {
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "description": "Hugging Face repo kimliği",
+          "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$",
+          "title": "Repo",
+          "type": "string"
+        },
+        "allow_patterns": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Allow Patterns"
+        }
+      },
+      "required": [
+        "repo"
+      ],
+      "title": "Weight",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "description": "öğe dizininin adı (services/<name>/)",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "model",
+        "app"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "version": {
+      "description": "imaj etiketi: mshub-<name>:<version>",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Version",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "tags": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "gpu": {
+      "default": false,
+      "title": "Gpu",
+      "type": "boolean"
+    },
+    "vram_gb": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Vram Gb",
+      "type": "number"
+    },
+    "port": {
+      "maximum": 65535,
+      "minimum": 1,
+      "title": "Port",
+      "type": "integer"
+    },
+    "idle_timeout": {
+      "anyOf": [
+        {
+          "pattern": "^(\\d+[smh]|never)$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "vars.: model 10m, app never",
+      "title": "Idle Timeout"
+    },
+    "startup_timeout": {
+      "default": "5m",
+      "pattern": "^(\\d+[smh]|never)$",
+      "title": "Startup Timeout",
+      "type": "string"
+    },
+    "weights": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Weight"
+      },
+      "title": "Weights",
+      "type": "array"
+    },
+    "mounts": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Mount"
+      },
+      "title": "Mounts",
+      "type": "array"
+    },
+    "env": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "title": "Env",
+      "type": "object"
+    },
+    "params": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Param"
+      },
+      "title": "Params",
+      "type": "array"
+    },
+    "outputs": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Output"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
+    "ui": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Ui"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "examples": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Example"
+      },
+      "title": "Examples",
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "kind",
+    "version",
+    "title",
+    "summary",
+    "port"
+  ],
+  "title": "mshub öğe manifesti (services/<ad>/mshub.yaml)",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -5,6 +5,7 @@ description = "mshub hub: katalog, derleme, yaşam döngüsü, GPU hakemliği, i
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.3",
+    "pyyaml>=6.0.5",
     "uvicorn[standard]>=0.58.0",
 ]
 

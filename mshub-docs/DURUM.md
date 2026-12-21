@@ -4,23 +4,19 @@ Son güncelleme: 2026-12-21
 
 ## Aktif faz
 
-**Faz 1: Sözleşmeler + echo öğesi** 🟨. Faz 0 bitti; Faz 1 başladı.
+**Faz 2: Hub** 🟨. Faz 1 bitti (`v0.0.2`); kullanıcı Faz 2'yi onayladı (2026-12-21).
 
 ## Son yapılan
 
-- **Faz 0 bitti, ilk commit `v0.0.1` (2026-12-21)** — ayrıntı:
-  [04-yol-haritasi.md](04-yol-haritasi.md#faz-0--kararlar-ve-iskelet) Sonuç.
-  - Şemsiye `C:\Users\omerfarukaydin\mshub-platform`'da; öğeler `services/<ad>/` altında.
-  - Hub iskeleti `127.0.0.1:7700`'de ayakta (`/healthz`).
-  - GPU tabanı `pytorch/pytorch:2.16.0-cuda13.2-cudnn9-runtime` (`sm_120` doğrulandı).
-  - Konteynerden Docker API'siyle GPU + host yolu bind çalışıyor.
-  - Remote şimdilik yok (kullanıcı kararı).
+- **Faz 1 bitti, commit `v0.0.2` (2026-12-21)** — ayrıntı:
+  [04-yol-haritasi.md](04-yol-haritasi.md#faz-1--sözleşmeler--echo-öğesi) Sonuç.
+  - Manifest pydantic modeli + doğrulayıcı + JSON Schema; `services/echo` worker'ı;
+    `sam3`, `hunyuan3d`, `comfyui` manifest taslakları.
+- **Faz 0 bitti, ilk commit `v0.0.1` (2026-12-21).** Remote şimdilik yok (kullanıcı kararı).
 
 ## Sıradaki adım
 
-1. Faz 1: manifest pydantic modeli + şema aktarımı (`make schema`).
-2. `services/echo` worker'ı (FastAPI, Dockerfile, testler).
-3. `sam3`, `hunyuan3d`, `comfyui` manifest taslakları; hepsi modelle doğrulanır.
+1. Faz 2 (hub), ilk adım: config modülü ve katalog (manifest keşfi, ağırlık ve imaj durumu).
 
 ## Ertelenen
 

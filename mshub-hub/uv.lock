@@ -227,6 +227,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "pyyaml" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -240,6 +241,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.168.3" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.58.0" },
 ]
 

@@ -9,10 +9,16 @@ Gerçekleme: Faz 1 ([../../mshub-docs/04-yol-haritasi.md](../../mshub-docs/04-yo
 ## Çalıştırma
 
 ```bash
-mshub info echo
+uv sync && uv run pytest                     # bu dizinde: birim testleri
+mshub info echo                              # hub üzerinden (Faz 3)
 mshub run echo --msg merhaba --file ./ornek.txt
-docker build -t mshub-echo:dev .     # yalnız hub dışı deneme; iş sonunda imaj silinir
+# hub dışı deneme (iş sonunda imajı silin):
+docker build -t mshub-echo:dev .
+docker run --rm -p 127.0.0.1:18000:8000 -e MSHUB_WORKER_PORT=8000 -e MSHUB_ECHO_LOAD_DELAY=2s mshub-echo:dev
 ```
+
+Yeni bir worker yazarken bu dizindeki `src/mshub_echo/app.py` kopyalanacak iskelettir
+(sözleşme: [03-sozlesmeler.md §2](../../mshub-docs/03-sozlesmeler.md#2-worker-sözleşmesi-hub--model-öğesi)).
 
 ## Ortam değişkenleri
 

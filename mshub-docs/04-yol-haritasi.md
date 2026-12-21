@@ -12,8 +12,8 @@
 | Faz | Konu | Durum |
 |---|---|---|
 | 0 | Kararlar ve iskelet | ✅ |
-| 1 | Sözleşmeler + echo öğesi | 🟨 |
-| 2 | Hub | ⬜ |
+| 1 | Sözleşmeler + echo öğesi | ✅ |
+| 2 | Hub | 🟨 |
 | 3 | CLI + yürüyen iskelet | ⬜ |
 | 4 | sam3 öğesi | ⬜ |
 | 5 | comfyui öğesi | ⬜ |
@@ -95,17 +95,17 @@ kanıtlanmış: konteynerde GPU, ve Docker API'si üzerinden host yolu bind-moun
 bir öğe worker sözleşmesini gerçekler; hub gerçek bir şeye karşı yazılabilir.
 
 **Görevler**
-- [ ] `mshub-hub`'da manifest pydantic modeli (`mshub_hub/manifest.py`), süre ve
+- [x] `mshub-hub`'da manifest pydantic modeli (`mshub_hub/manifest.py`), süre ve
       parametre tipi ayrıştırma. Geçerli ve geçersiz manifestler için birim testleri (mshub-hub).
-- [ ] `make schema` modelden `mshub-docs/semalar/manifest.schema.json`'u üretir;
+- [x] `make schema` modelden `mshub-docs/semalar/manifest.schema.json`'u üretir;
       [03-sozlesmeler.md](03-sozlesmeler.md) ona bağlantı verir (mshub-hub, mshub-docs).
-- [ ] `echo` öğesi (services/echo):
+- [x] `echo` öğesi (services/echo):
       - `mshub.yaml` (CPU, `vram_gb: 0`);
       - FastAPI worker: `/healthz` (env'den sahte yükleme gecikmesi) ve `/api/infer`
         (parametreleri ve girdi dosyalarını zip'te döner; yavaş ve başarısız işi taklit
         için `sleep`, `fail` parametreleri);
       - Dockerfile, pytest.
-- [ ] `sam3`, `hunyuan3d`, `comfyui` manifest taslakları: yalnız yardım metinleri ve
+- [x] `sam3`, `hunyuan3d`, `comfyui` manifest taslakları: yalnız yardım metinleri ve
       parametreler, modelle doğrulanmış; fazlarına kadar değerler (?) işaretli (öğeler).
 
 **Bitti sayılma kriteri**
@@ -113,11 +113,30 @@ bir öğe worker sözleşmesini gerçekler; hub gerçek bir şeye karşı yazıl
 - `docker build -t mshub-echo:dev services/echo` başarılı.
 - `docker run --rm -p 127.0.0.1:18000:8000 mshub-echo:dev` ile:
   - `/healthz` önce 503, sonra 200 döner;
-  - `curl -F params='{"msg":"hi"}' -F file=@x.txt …/api/infer`, `result.json` ve `x.txt`
+  - `curl -F params='{"msg":"hi"}' -F file=@x.txt …/api/infer`, `result.json` ve `files/x.txt`
     içeren bir zip döner.
 - Dört manifest de doğrulanır.
 
-**Sonuç:** —
+**Sonuç (2026-12-21):**
+- Manifest modeli `mshub-hub/src/mshub_hub/manifest.py`:
+  - alan kuralları ve çapraz denetimler (03 §1'e yazıldı);
+  - `load_manifest` (ad = dizin adı), doğrulayıcı `python -m mshub_hub.manifest`.
+  - `uv run pytest`: 38 test yeşil (hub, sağlık testi dahil); `ruff` temiz.
+- `make schema` → [semalar/manifest.schema.json](semalar/manifest.schema.json) (19 alan, 6 alt model).
+  `make validate-manifests` → `comfyui`, `echo`, `hunyuan3d`, `sam3` dördü de OK.
+- `services/echo`: FastAPI worker + manifest + Dockerfile (root dışı `worker` kullanıcısı).
+  - `uv run pytest`: 11 test yeşil, 3 MB'lık dosya yüklemesi dahil.
+  - Öğrenilen: Starlette `request.form()` varsayılan `max_part_size` 1 MB; echo 1 GB'a
+    çıkarır, kural 03 §2'ye yazıldı.
+- Docker doğrulaması (`mshub-echo:dev`, `MSHUB_ECHO_LOAD_DELAY=3s`):
+  - `/healthz` 503 → ~4. sn'de 200;
+  - `/api/infer` → `application/zip`, içinde `result.json` + `files/x.txt`;
+  - `fail=true` → 500 `{"error": "istenen hata (fail=true)"}`;
+  - konteyner `uid=999(worker)`.
+- Temizlik: konteyner `--rm` ile kalktı, `mshub-echo:dev` imajı ve `.tmp/` silindi.
+- Taslak manifestlerdeki (?) değerler (repo kimlikleri, VRAM, Hunyuan parametreleri) kendi
+  fazlarında doğrulanır.
+- Faz 1 commit'i `v0.0.2`; kullanıcı Faz 2'yi onayladı (2026-12-21).
 
 ---
 

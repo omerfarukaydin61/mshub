@@ -1,0 +1,47 @@
+# mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1
+# TASLAK (Faz 1). (?) işaretli değerler Faz 5'te doğrulanır. Karar: kararlar/0008.
+name: comfyui
+kind: app
+version: 0.1.0
+title: ComfyUI — düğüm tabanlı görüntü/video iş akışları
+summary: Masaüstündeki mevcut ComfyUI kurulumunu modelleri ve custom node'larıyla açar.
+description: |
+  Kullanıcının mevcut ComfyUI klasörü (kod, custom node'lar, iş akışları, çıktılar)
+  konteynere bağlanır; imaj yalnız CUDA/PyTorch çalışma ortamını verir. Python
+  bağımlılıkları kalıcı bir volume'da tutulur ve yalnız requirements değişince yeniden
+  kurulur; bir node ekledikten sonraki ilk açılış bu yüzden yavaş olabilir.
+
+  Arayüz: http://127.0.0.1:8188 — `mshub open comfyui` tarayıcıda açar, `mshub stop comfyui`
+  kapatır. Uygulamalar boşta kendiliğinden kapanmaz.
+
+  Bağımlılıklar bozulursa: `mshub build comfyui --clean` (volume silinip yeniden kurulur).
+tags: [image, video, workflow, ui]
+
+gpu: true
+vram_gb: 14                # (?) Faz 5'te ölçülür; iş akışına göre değişir
+port: 8188
+startup_timeout: 15m       # ilk açılışta pip kurulumu sürer (?)
+
+mounts:
+  - name: comfyui_src
+    target: /opt/ComfyUI
+    mode: rw
+  - name: comfyui_models
+    target: /models
+    mode: ro
+  - volume: mshub-comfyui-venv
+    target: /venv
+    mode: rw
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+ui:
+  host_port: 8188
+  path: /
+
+examples:
+  - cmd: mshub open comfyui
+    help: Arayüzü tarayıcıda aç
+  - cmd: mshub open comfyui --evict
+    help: VRAM'i tutan boştaki modelleri durdurup aç

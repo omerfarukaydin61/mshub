@@ -14,8 +14,9 @@ Bileşenlerin konuştuğu her yüzey. Terimler [02-kavramlar.md](02-kavramlar.md
 ## 1. Manifest (`mshub.yaml`)
 
 Her öğe dizininin (`services/<ad>/`) kökünde durur. Hub onu `mshub-hub` içindeki bir pydantic
-modeliyle doğrular; o model tek doğruluk kaynağıdır. JSON Schema'sı
-`mshub-docs/semalar/manifest.schema.json`'a aktarılır (Faz 1). Geçersiz bir manifest
+modeliyle doğrular (`mshub-hub/src/mshub_hub/manifest.py`); o model tek doğruluk kaynağıdır.
+JSON Schema'sı [semalar/manifest.schema.json](semalar/manifest.schema.json)'a `make schema` ile
+üretilir (elle düzenlenmez); manifestler `make validate-manifests` ile denetlenir. Geçersiz bir manifest
 kataloğu bozmaz: öğe `mshub ls`'te `invalid` durumu ve hatasıyla görünür.
 
 ```yaml
@@ -79,6 +80,11 @@ examples:
 
 Kurallar:
 - `name` öğe dizininin adına eşittir (`services/<name>/`); `version` imaj etiketidir.
+- `hub` adı ayrılmıştır. Parametre adları CLI bayraklarıyla (`out`, `keep`, `evict`, `wait`,
+  `json`, `help`) çakışamaz. `MSHUB_WORKER_PORT` env'ini hub verir, manifest veremez.
+- `gpu: true` ise `vram_gb > 0`, `gpu: false` ise `vram_gb: 0`. `kind: app` `ui` ister ve
+  parametre taşımaz; `ui` yalnız uygulamalarda olur.
+- Varsayılan boşta süresi: model `10m`, uygulama `never`. `startup_timeout` `never` olamaz.
 - `file` parametresi, parametre adıyla adlandırılmış bir multipart parçası olarak yüklenir.
 - Manifestlerde host yolu ve sır bulunmaz.
 - Süreler: `<n>s|m|h` ya da `never`.
@@ -99,6 +105,9 @@ Sonuç zip'i:
 
 Kurallar:
 - Aynı anda tek istek; hub sıraya koyar. Eşzamanlı ikinci istek `409` alabilir.
+- Multipart parça sınırı büyük dosyaları kabul edecek kadar yüksek olmalı: Starlette/FastAPI'de
+  `request.form()`'un varsayılan `max_part_size`'ı 1 MB'tır; referans gerçekleme (`services/echo`)
+  bunu 1 GB'a çıkarır.
 - Parametreler hub tarafından doğrulanmış ve varsayılanları doldurulmuş gelir. Worker
   anlamca yanlış girdiyi yine `400` ve CLI'ın basacağı bir mesajla reddeder.
 - Worker yalnız `/tmp`'ye yazar; ağırlıkları yalnız bağlanmış yollardan okur
