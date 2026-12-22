@@ -53,6 +53,7 @@ test: ## Bileşenlerin birim testleri
 	cd mshub-hub && uv run --quiet pytest -q
 	cd services/echo && uv run --quiet pytest -q
 	cd services/sam3 && uv run --quiet pytest -q
+	cd services/hunyuan3d && uv run --quiet pytest -q
 	cd mshub-cli && uv run --quiet pytest -q
 
 test-integration: ## Hub'ın gerçek Docker'a karşı testleri (echo kopyaları; test imajı sonra silinir)

@@ -36,7 +36,8 @@ boş kalır.
 - Hub servisi (`mshub-hub`), CLI (`mshub-cli`) ve CPU test öğesi (`services/echo`).
 - Model öğeleri: **sam3** (SAM 3.1; metin ya da örnek kutu istemiyle görüntü
   segmentasyonu, [kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)) ve
-  **hunyuan3d** (Hunyuan3D-2: görüntü → 3B mesh; doku sonraki adım).
+  **hunyuan3d** (görüntü → 3B mesh: şekil Hunyuan3D-2.1, isteğe bağlı doku Hunyuan3D-2.0;
+  [kararlar/0010](kararlar/0010-hunyuan3d-sekil-2-1-doku-2-0.md)).
 - Uygulama öğesi: **comfyui**, masaüstündeki mevcut ComfyUI klasöründen.
 - Tek makine: bu Windows 11 PC, Docker Desktop (WSL2), tek RTX 5070 Ti 16 GB.
 

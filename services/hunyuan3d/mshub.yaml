@@ -1,27 +1,36 @@
 # mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1
-# TASLAK (Faz 1): yardım metinleri ve parametreler. (?) işaretli değerler Faz 6'da doğrulanır.
+# Karar: kararlar/0010 (şekil Hunyuan3D-2.1, doku Hunyuan3D-2.0).
 name: hunyuan3d
 kind: model
 version: 0.1.0
-title: Hunyuan3D-2 — görüntüden 3B model
-summary: Tek bir nesne görüntüsünden 3B mesh (GLB) üretir; isteğe bağlı doku.
+title: Hunyuan3D — görüntüden 3B model
+summary: Tek bir nesne görüntüsünden 3B mesh (GLB ya da OBJ), isteğe bağlı dokulu.
 description: |
-  Tencent Hunyuan3D-2. Tek bir nesnenin görüntüsünden önce şekli (dokusuz mesh), istenirse
-  dokuyu üretir. En iyi sonuç: düz arka planlı, nesnenin tamamının göründüğü görüntü;
-  arka plan varsayılan olarak otomatik silinir.
+  Tencent Hunyuan3D: tek bir nesnenin görüntüsünden mesh üretir. Şekil 2.1 modeliyle;
+  `--texture` ile 2.0'ın boyama modeli görüntüden doku çıkarıp GLB'ye gömer. En iyi sonuç:
+  nesnenin tamamının göründüğü, sade arka planlı görüntü.
 
-  Doku (`--texture`) çok daha fazla VRAM ve süre ister; yalnız şekil hızlıdır.
+  Arka plan varsayılan olarak silinir (rembg). Görüntü zaten saydam arka planlıysa
+  silme atlanır; `--no-remove_bg` silmeyi kapatır.
+
+  Ayrıntı ve hız: `--steps` (varsayılan 50) ve `--octree_resolution` (varsayılan 256)
+  yükseldikçe sonuç ayrıntılanır, süre ve VRAM artar. Aynı `--seed` aynı sonucu verir.
+
+  Doku: mesh önce 40 bin üçgene indirilir, sonra boyanır (yalnız GLB). İstek ~40 sn uzar;
+  ilk doku isteği doku modellerini ayrıca yükler (~40 sn).
 tags: [3d, image-to-3d]
 
 gpu: true
-vram_gb: 12                # (?) Faz 6'da doku açıkken ölçülür
+vram_gb: 12                # ölçülen tepe: şekil ~8,7 GB, doku ~11,2 GB (Faz 6)
 port: 8000
 idle_timeout: 10m
 startup_timeout: 10m
 
 weights:
-  - repo: tencent/Hunyuan3D-2                # (?) repo ve alt klasörler Faz 6 başında doğrulanır
-    allow_patterns: ["hunyuan3d-dit-v2-0/*", "hunyuan3d-paint-v2-0/*", "hunyuan3d-delight-v2-0/*"]
+  - repo: tencent/Hunyuan3D-2.1
+    allow_patterns: ["hunyuan3d-dit-v2-1/*"]
+  - repo: tencent/Hunyuan3D-2
+    allow_patterns: ["hunyuan3d-delight-v2-0/*", "hunyuan3d-paint-v2-0/*"]
 
 mounts:
   - name: hf_cache
@@ -31,48 +40,59 @@ mounts:
 env:
   HF_HUB_CACHE: /hf/hub
   HF_HUB_OFFLINE: "1"
+  MSHUB_HUNYUAN3D_SHAPE_REPO: tencent/Hunyuan3D-2.1
+  MSHUB_HUNYUAN3D_SHAPE_SUBFOLDER: hunyuan3d-dit-v2-1
+  MSHUB_HUNYUAN3D_TEXTURE_REPO: tencent/Hunyuan3D-2
 
 params:
   - name: image
     type: file
     required: true
     help: Nesne görüntüsü (png, jpg); tek nesne, tamamı görünür
-  - name: texture
-    type: bool
-    default: false
-    help: Doku da üret (yavaş, daha çok VRAM)
   - name: remove_bg
     type: bool
     default: true
-    help: Arka planı otomatik sil
+    help: Arka planı sil (görüntü zaten saydamsa atlanır)
   - name: steps
     type: int
-    default: 30
-    help: Şekil üretim adımı; fazlası daha ayrıntılı ve yavaş (?)
+    default: 50
+    help: Üretim adımı, 1–100; fazlası daha ayrıntılı ve yavaş
+  - name: guidance
+    type: float
+    default: 7.5
+    help: Görüntüye bağlılık, 0–20
   - name: octree_resolution
     type: int
     default: 256
-    help: Mesh çözünürlüğü; yüksek değer daha çok üçgen ve VRAM (?)
+    help: Mesh çözünürlüğü, 64–512; yüksek değer daha çok üçgen, süre ve VRAM
   - name: seed
     type: int
     default: 1234
-    help: Tekrarlanabilir sonuç için tohum
+    help: Tohum; aynı tohum aynı sonucu verir
   - name: format
     type: enum
     choices: [glb, obj]
     default: glb
     help: Çıktı biçimi
+  - name: texture
+    type: bool
+    default: false
+    help: Görüntüden doku üret ve GLB'ye göm (mesh 40 bin üçgene iner)
 
 outputs:
   - path: result.json
-    help: Parametreler, süreler, üçgen sayısı
+    help: Ayarlar, üçgen ve köşe sayısı, süreler, model sürümleri
   - path: mesh.glb
-    help: Üretilen mesh (format=obj ise mesh.obj)
-  - path: input_nobg.png
-    help: Arka planı silinmiş girdi (remove_bg=true ise)
+    help: Üretilen mesh (--format obj ise mesh.obj; --texture ile dokulu)
+  - path: input.png
+    help: Modele giden girdi (arka planı silinmişse saydam)
 
 examples:
   - cmd: mshub run hunyuan3d --image kupa.png
-    help: Yalnız şekil, GLB
+    help: Varsayılanlarla GLB
   - cmd: mshub run hunyuan3d --image kupa.png --texture
-    help: Dokulu model
+    help: Dokulu GLB
+  - cmd: mshub run hunyuan3d --image kupa.png --octree_resolution 384 --steps 30
+    help: Daha ayrıntılı mesh, daha az adım
+  - cmd: mshub run hunyuan3d --image kupa.png --no-remove_bg --format obj
+    help: Arka planı silmeden, OBJ olarak

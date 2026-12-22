@@ -17,7 +17,7 @@
 | 3 | CLI + yürüyen iskelet | ✅ |
 | 4 | sam3 öğesi | ✅ |
 | 5 | comfyui öğesi | ✅ |
-| 6 | hunyuan3d öğesi | 🟨 |
+| 6 | hunyuan3d öğesi | ✅ |
 | 7 | Ertelenmiş işler | ⬜ |
 
 ---
@@ -431,21 +431,66 @@ node'larıyla açar ([kararlar/0008](kararlar/0008-comfyui-mevcut-klasor.md)).
 
 **Amaç:** `mshub run hunyuan3d --image obj.png` bir GLB mesh döner.
 
-**Görevler** (faz başlarken ayrıntılandırılır)
+**Görevler**
 - [x] **Kullanıcı:** ağırlıklar HF cache'te (2026-12-21): `tencent/Hunyuan3D-2.1` tam (30 dosya,
       14,9 GB; yarım indirme artıkları silindi). `tencent/Hunyuan3D-2` de iniyor.
-- [ ] Sürüm seçimi → karar kaydı. Resmi belgelere göre 2.1: şekil 10 GB, doku 21 GB VRAM;
-      kart 16 GB. 2.0 ile karşılaştırılır; şekil ve doku için ayrı seçilebilir.
-- [ ] Şekil üretimi (görüntü → dokusuz GLB), arka plan silme seçeneği.
-- [ ] Doku üretimi: `sm_120` için derlenmiş CUDA eklentileri gerektirir.
-      - Kendi bitti denetimi olan ayrı bir adım.
-      - VRAM, doku açıkken ölçülür; başka öğelerle birlikte 16 GB'a sığmayabilir.
+- [x] Sürüm seçimi: şekil 2.1, doku 2.0, kullanıcı onayladı
+      ([kararlar/0010](kararlar/0010-hunyuan3d-sekil-2-1-doku-2-0.md)).
+- [x] Kod: `hy3dshape` (2.1, `82920d6`) ve `hy3dgen.texgen` (2.0, `f8db630`) commit'e
+      sabitli; ikisi de torch 2.11.0+cu130'da çalışıyor (06).
+- [x] Şekil:
+      - worker: görüntü → dokusuz GLB; arka plan silme (`rembg`, modeli imajda), adım
+        sayısı, octree çözünürlüğü, tohum;
+      - sonuç zip'i: `mesh.glb`, `result.json` (süreler, üçgen sayısı), arka planı
+        silinmiş girdi;
+      - taklit modelle birim testleri (sam3 gibi): 26 test (doku parametresiyle).
+- [x] Manifest: iki ağırlık girdisi, ölçülen `vram_gb: 12` ve süreler; README.
+- [x] Canlı ölçüm (şekil, 2026-12-22): ilk açılış 100–117 sn (`mshub run` toplamı
+      163–185 sn), sıcak ~35 sn, tepe VRAM ~8,7 GB; mesh su geçirmez, Blender 5.2'de açılıp
+      görüntülendi. Bulunan ve çözülenler:
+      - `pymeshlab` slim tabanda `libGL` vb. bulamıyordu → çalışma aşamasına kütüphaneler;
+      - transformers 5.x DINOv2 katman adlarını değiştirmiş, 2.1 checkpoint'i yüklenmiyordu
+        → `transformers<5` (4.57.6);
+      - gradio'nun `num_chunks=200000`'i tepeyi 13,7 GB'a çıkarıyordu → 20000 (aynı süre,
+        aynı mesh, 8,7 GB);
+      - rembg'nin arka planda bıraktığı soluk alfa (≤ 8) zemin plakası üretiyordu → silmeden
+        sonra tam saydam;
+      - ısınmadaki 2 adımlık boş yüzey traceback'i loglara düşüyordu → ısınmada yutulur.
+- [x] Doku (2026-12-22):
+      - `custom_rasterizer` `sm_120` için derlenir (ayrı aşama, `nvidia/cuda:13.0.2-devel`);
+        `differentiable_renderer`'ın C++ modülü derlenmez, upstream de saf Python'u kullanır;
+      - `--texture`: şekilden sonra 2.0 delight + paint. 2.0'ın VRAM tasarruf kipi (CPU
+        boşaltması) bu kodda çalışmadı; yerine şekil↔doku takası (karar 0010 güncellendi);
+      - VRAM ve süre ölçüldü: sığıyor (tepe ~11,2 GB), sıcak dokulu istek ~75 sn.
 
 **Bitti sayılma kriteri**
 - Örnek bir görüntüden üretilen şekil GLB'si Blender'da açılır.
 - Doku adımı ya çalışır ya da gerekçesi yazılarak Faz 7'ye taşınır.
 
-**Sonuç:** —
+**Sonuç:** (2026-12-22) Bitti kriterlerinin ikisi de sağlandı: şekil GLB'si Blender 5.2'de
+açıldı; doku adımı çalışıyor.
+- `services/hunyuan3d`: worker (`app.py`, `core.py`, `model.py`), dört aşamalı Dockerfile
+  (upstream kod, rasterizer derlemesi, bağımlılıklar, çalışma), manifest, README, 26 birim
+  testi. İmaj 10,4 GB.
+- Canlı ölçüm (octree 256, 50 adım):
+  - ilk açılış 100–123 sn; sıcak dokusuz istek ~35 sn; tepe VRAM ~8,7 GB;
+  - sıcak dokulu istek ~75 sn (şekil 34, üçgen azaltma ~3, takas ~8–11 + ~6, boyama
+    21–24 sn); ilk doku isteği +40 sn; tepe VRAM ~11,2 GB;
+  - dokulu mesh 40 bin üçgen, 2048² doku; Blender'da önden ve arkadan doğru boyanmış
+    (tabela yazısı, gözler, gaga).
+- Bulunan ve çözülenler (şekil adımındakilere ek):
+  - diffusers 0.43 boyama modelinin ağırlık klasöründeki `unet/modules.py`'yi
+    `trust_remote_code` olmadan çalıştırmıyor → pipeline imajdaki sabitli sınıflardan
+    bileşen bileşen kuruluyor; HF cache'ten kod çalışmıyor;
+  - 2.0'ın CPU boşaltması iki yerde kırık: modelleri önce GPU'ya yüklüyor (yükleme 288 sn,
+    VRAM 15,7 GB) ve pipeline tensörleri doğrudan `cuda`'da açıyor → takas;
+  - takasta süreç boşalan RAM'i tutuyordu (RSS 12,8 GB): sayfa önbelleği ve takas alanı
+    dolunca açılış 268 sn'ye, takas 37–48 sn'ye çıktı → `malloc_trim` (RSS ~8,6–10 GB;
+    açılış 123 sn, takas 8–11 sn);
+  - `expandable_segments` boyamanın ayrılmış tepesini 13,7'den 11,5 GB'a indirdi;
+  - hub'ın `hf download` ipucu birden çok desende `--include`'u tekrarlamıyordu (hf ikinci
+    değeri dosya adı sayar) → düzeltildi, test eklendi.
+- Faz 7'ye: hub'da çalışan öğeyi derleyince eski imajla devam etmesi; ortak taban imaj fikri.
 
 ---
 
@@ -464,3 +509,10 @@ Bekleyen işler havuzu; bitti kriteri yok. Bir iş yapılmadan önce gerçek bir
 - Hub çalışmıyorsa CLI'ın onu kendisinin başlatması.
 - comfyui'nin `vram_gb: 14` değerini Wan 2.2 Animate iş akışını gerçekten çalıştırarak
   ölçmek (Faz 5'te koşturulmadı; kullanıcı şimdilik kullanmayacak, 2026-12-21).
+- Hub: öğe çalışırken `mshub build` yeni imajı derler ama çalışan konteyner eski imajla
+  devam eder (Faz 6'da görüldü); kullanıcı `mshub stop` yapmazsa yeni kod devreye girmez.
+  Çözüm adayları: derleme sonrası boşta olanı yeniden başlatmak ya da `ps`'te "eski imaj"
+  uyarısı.
+- Fikir (2026-12-22, kullanıcı: şimdilik fikir olarak kalsın): GPU öğeleri için ortak taban
+  imaj (Python + torch + CUDA bir kez); her öğe kendi paketlerini üstüne ekler. Üç GPU imajı
+  ~31 GB, çoğu tekrarlanan torch. Önkoşul: sam3'ün torch 2.10 cu128'den 2.11 cu130'a geçmesi.

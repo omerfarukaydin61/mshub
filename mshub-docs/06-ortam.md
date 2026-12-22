@@ -24,6 +24,7 @@ eski bir torch ister) kendi fazında gerekçesiyle sabitler. Böyle sabitleyen �
 | Öğe | Torch | Gerekçe |
 |---|---|---|
 | `sam3` | 2.10.0+cu128 (uv, PyTorch cu128 index'i; `python:3.12` uv imajı) | `sam3`, torch 2.16'da kaldırılan `torch.jit.script`'i kullanır; Meta'nın denediği sürüm ([kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)) |
+| `hunyuan3d` | 2.11.0+cu130 (uv, PyTorch cu130 index'i; `python:3.12` uv imajı) | upstream 2.5.1+cu124 `sm_120`'de çalışmaz; şekil (2.1) ve doku (2.0) 2.11'de canlı doğrulandı, Faz 6. Dokunun `custom_rasterizer`'ı `nvidia/cuda:13.0.2-devel-ubuntu24.04` aşamasında `TORCH_CUDA_ARCH_LIST=12.0` ile derlenir (nvcc torch'un CUDA'sıyla aynı ana sürüm). transformers < 5: 5.x DINOv2 katman adlarını değiştirdi, 2.1 checkpoint'i yüklenmez ([kararlar/0010](kararlar/0010-hunyuan3d-sekil-2-1-doku-2-0.md)) |
 | `comfyui` | 2.11.0+cu130 (pip, `python:3.12-slim-trixie`) | kullanıcının Windows venv'iyle aynı sürüm; `segment-anything-2` ve `controlnet_aux` `torch.jit.script` kullanıyor; onnxruntime-gpu 1.32 CUDA 13 ister ([kararlar/0008](kararlar/0008-comfyui-mevcut-klasor.md)) |
 
 **Hub imajındaki docker CLI:** `docker:29.5.2-cli`'dan kopyalanan `docker` + `docker-buildx`
@@ -70,7 +71,10 @@ Spike B; konteyner içinden docker SDK `Mount(type="bind")` + GPU device request
   `google/gemma-4-E2B-it`.
 - **Faz 4'te görüldü (2026-12-21):** `facebook/sam3.1` (`sam3.1_multiplex.pt`, 3,5 GB);
   `facebook/sam3` yok ([kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)).
-- **Yok:** Hunyuan3D-2. Kullanıcı onu Faz 6'dan önce indirir.
+- **Faz 6'da görüldü (2026-12-21):** `tencent/Hunyuan3D-2.1` tam (30 dosya, 14,9 GB; yarım
+  indirme artıkları silindi). `tencent/Hunyuan3D-2` iniyor; öğe yalnız
+  `hunyuan3d-paint-v2-0/` ve `hunyuan3d-delight-v2-0/`'ı kullanır
+  ([kararlar/0010](kararlar/0010-hunyuan3d-sekil-2-1-doku-2-0.md)).
 
 ## ComfyUI klasörü
 

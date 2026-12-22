@@ -38,6 +38,7 @@ dışında mimari anlatım tutulmaz (rol, çalıştırma, env tablosu, uçlar); 
 | [0007](kararlar/0007-her-yerde-python.md) | Hub, CLI ve worker'lar Python; ortak worker kütüphanesi yok; CLI host aracı | kabul edildi |
 | [0008](kararlar/0008-comfyui-mevcut-klasor.md) | ComfyUI masaüstündeki mevcut klasörden bağlanarak çalışır; imaj yalnız çalışma ortamını verir | kabul edildi |
 | [0009](kararlar/0009-sam3-1-goruntu-yolu.md) | sam3 öğesi SAM 3.1 ağırlıklarını resmi `sam3` paketinin görüntü yoluyla çalıştırır; nokta istemi yok | kabul edildi |
+| [0010](kararlar/0010-hunyuan3d-sekil-2-1-doku-2-0.md) | hunyuan3d öğesi şekli Hunyuan3D-2.1, dokuyu Hunyuan3D-2.0 ile üretir | kabul edildi |
 
 ## Belge kuralları
 

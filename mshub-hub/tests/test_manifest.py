@@ -71,6 +71,15 @@ def test_download_command_with_patterns():
     assert m.weights[0].download_command == 'hf download tencent/Hunyuan3D-2 --include "dit/*"'
 
 
+def test_download_command_repeats_include_per_pattern():
+    m = Manifest.model_validate(
+        with_(MODEL, weights=[{"repo": "tencent/Hunyuan3D-2", "allow_patterns": ["a/*", "b/*"]}])
+    )
+    assert m.weights[0].download_command == (
+        'hf download tencent/Hunyuan3D-2 --include "a/*" --include "b/*"'
+    )
+
+
 @pytest.mark.parametrize(
     ("value", "seconds"), [("90s", 90), ("10m", 600), ("2h", 7200), ("never", None)]
 )

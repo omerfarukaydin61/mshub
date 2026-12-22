@@ -152,8 +152,9 @@ class Weight(_Strict):
     @property
     def download_command(self) -> str:
         cmd = f"hf download {self.repo}"
-        if self.allow_patterns:
-            cmd += " --include " + " ".join(f'"{p}"' for p in self.allow_patterns)
+        # hf'nin --include'u her desen için tekrarlanır; ardındaki çıplak değerler dosya adı sayılır.
+        for pattern in self.allow_patterns or []:
+            cmd += f' --include "{pattern}"'
         return cmd
 
 

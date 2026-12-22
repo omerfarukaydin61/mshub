@@ -28,7 +28,7 @@ altındadır; bu dosya yalnız çalıştırma özetidir. Her oturumda:
 | `mshub-cli` | `mshub` komutu; hub'ın ince HTTP istemcisi | Python / httpx2 + rich | host'a `uv tool install` |
 | `services/echo` | CPU test öğesi; worker sözleşmesinin referansı | Python / FastAPI | hub oluşturur |
 | `services/sam3` | SAM 3.1 segmentasyonu (GPU) | Python / PyTorch 2.10 cu128 (karar 0009) | hub oluşturur |
-| `services/hunyuan3d` | Hunyuan3D-2 görüntü → 3B (GPU) | Python / PyTorch cu132 | hub oluşturur |
+| `services/hunyuan3d` | görüntü → 3B: şekil Hunyuan3D-2.1, doku 2.0 (GPU) | Python / PyTorch (karar 0010) | hub oluşturur |
 | `services/comfyui` | mevcut ComfyUI klasörünün çalışma ortamı (GPU, arayüz :8188) | Python / PyTorch 2.11 cu130 (karar 0008) | hub oluşturur |
 
 **Öğeler (`echo`, `sam3`, `hunyuan3d`, `comfyui`) compose servisi değildir**: hub

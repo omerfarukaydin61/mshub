@@ -1,14 +1,21 @@
 # Durum
 
-Son güncelleme: 2026-12-21
+Son güncelleme: 2026-12-22
 
 ## Aktif faz
 
-**Faz 6: hunyuan3d öğesi** 🟨. Kullanıcı onayladı (2026-12-21); kapsam: önce şekil (görüntü →
-dokusuz GLB), sonra doku denemesi; sığmazsa gerekçesiyle Faz 7'ye.
+**Faz 6: hunyuan3d öğesi** ✅ (2026-12-22). Commit ve sonraki adım kullanıcı onayı bekliyor.
+Faz 7 bir havuz: oradan bir iş yeni bir faza taşınmadan başlanmaz.
 
 ## Son yapılan
 
+- **Faz 6 bitti (2026-12-22), commit bekliyor** — ayrıntı:
+  [04-yol-haritasi.md](04-yol-haritasi.md#faz-6--hunyuan3d-öğesi) Sonuç.
+  - `services/hunyuan3d`: şekil Hunyuan3D-2.1, `--texture` ile doku 2.0 (karar 0010);
+    torch 2.11.0+cu130, `custom_rasterizer` `sm_120` için ayrı aşamada derleniyor.
+  - Canlı: sıcak dokusuz ~35 sn (VRAM ~8,7 GB), sıcak dokulu ~75 sn (VRAM ~11,2 GB);
+    şekil ve doku modelleri GPU'da yer değiştiriyor.
+  - Hub: `hf download` ipucu birden çok desende `--include`'u tekrarlıyor.
 - **Faz 5 bitti, commit `v0.0.6` (2026-12-21)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-5--comfyui-öğesi) Sonuç.
   - `services/comfyui`: masaüstündeki ComfyUI klasörü (rw), modeller (ro) ve iş akışları
@@ -43,8 +50,8 @@ dokusuz GLB), sonra doku denemesi; sığmazsa gerekçesiyle Faz 7'ye.
 
 ## Sıradaki adım
 
-1. Faz 6: `tencent/Hunyuan3D-2` indirmesi bitince 2.1 ile karşılaştır (kod, VRAM, sm_120
-   derlemesi); sürüm seçimi karar kaydına; görevleri ayrıntılandır.
+1. Kullanıcı onayıyla Faz 6 commit'i (`v0.0.7`). Sonra Faz 7 havuzundan bir iş seçilip
+   yeni bir faza taşınır.
 
 ## Ertelenen
 
@@ -52,6 +59,11 @@ dokusuz GLB), sonra doku denemesi; sığmazsa gerekçesiyle Faz 7'ye.
 
 ## Dikkat
 
+- `hunyuan3d` iki upstream commit'ine (2.1 `82920d6`, 2.0 `f8db630`) ve `transformers<5`'e
+  bağlı (karar 0010, 06). Biri değişirse şekil ve doku birlikte canlı denenir; torch
+  değişirse `custom_rasterizer` aşamasının CUDA devel imajı da aynı ana sürüme çekilir.
+- Doku kullanılmışken `hunyuan3d` ~10 GB RAM tutar; Docker VM'i 24 GB. comfyui ile aynı anda
+  açıkken takas alanına düşülebilir (açılış ve takas yavaşlar).
 - Hub Docker soketini bağlar: asla `127.0.0.1` dışına bağlanmasın.
 - HF home asla bağlanmaz (içinde `token` dosyası var); yalnız `hub/` klasörü.
 - ComfyUI klasörü kullanıcının canlı kurulumu. mshub orada, ComfyUI'nin kendi yazdıkları
@@ -72,5 +84,4 @@ dokusuz GLB), sonra doku denemesi; sığmazsa gerekçesiyle Faz 7'ye.
 
 ## Açık sorular
 
-- Hunyuan3D: şekil ve doku için 2.1 mi 2.0 mı (?). 2.1'in dokusu resmi olarak 21 GB VRAM
-  istiyor, kart 16 GB. Faz 6 başında karar kaydıyla kapanır.
+- Yok.
