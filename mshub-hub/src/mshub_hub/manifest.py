@@ -1,7 +1,7 @@
-"""Öğe manifesti (`services/<ad>/mshub.yaml`) — mshub-docs/03-sozlesmeler.md §1.
+"""Entry manifest (`services/<name>/mshub.yaml`) — mshub-docs/03-contracts.md §1.
 
-Bu model manifest biçiminin tek doğruluk kaynağıdır; JSON Schema'sı `mshub_hub.schema`
-ile `mshub-docs/semalar/manifest.schema.json`'a aktarılır.
+This model is the single source of truth for the manifest format; `mshub_hub.schema` exports
+its JSON Schema to `mshub-docs/schemas/manifest.schema.json`.
 """
 
 from __future__ import annotations
@@ -31,21 +31,21 @@ SEMVER = r"^\d+\.\d+\.\d+$"
 DURATION = r"^(\d+[smh]|never)$"
 
 RESERVED_ENTRY_NAMES = {"hub"}
-# CLI'ın kendi bayrakları (03 §5): parametre adı olamaz.
+# The CLI's own flags (03 §5): not allowed as parameter names.
 RESERVED_PARAM_NAMES = {"out", "keep", "evict", "wait", "json", "help"}
-# Hub'ın kendisinin verdiği env'ler: manifest ezemez.
+# Env variables the hub itself sets: a manifest cannot override them.
 RESERVED_ENV = {"MSHUB_WORKER_PORT"}
 
 _UNIT = {"s": 1, "m": 60, "h": 3600}
 
 
 def duration_seconds(value: str) -> int | None:
-    """`90s` / `10m` / `2h` → saniye; `never` → None."""
+    """`90s` / `10m` / `2h` → seconds; `never` → None."""
     if value == "never":
         return None
     m = re.fullmatch(r"(\d+)([smh])", value)
     if not m:
-        raise ValueError(f"geçersiz süre: {value!r} (ör. 90s, 10m, 2h, never)")
+        raise ValueError(f"invalid duration: {value!r} (e.g. 90s, 10m, 2h, never)")
     return int(m.group(1)) * _UNIT[m.group(2)]
 
 
@@ -63,41 +63,41 @@ class _Strict(BaseModel):
 
 
 class Param(_Strict):
-    name: str = Field(pattern=PARAM_NAME, description="CLI bayrağı --<name> olur")
+    name: str = Field(pattern=PARAM_NAME, description="becomes the CLI flag --<name>")
     type: ParamType
     required: bool = False
     default: Any = None
     help: str = ""
-    choices: list[str] | None = Field(default=None, description="yalnız type: enum")
+    choices: list[str] | None = Field(default=None, description="only for type: enum")
 
     @field_validator("name")
     @classmethod
     def _not_reserved(cls, v: str) -> str:
         if v in RESERVED_PARAM_NAMES:
-            raise ValueError(f"'{v}' CLI'ın kendi bayrağı; parametre adı olamaz")
+            raise ValueError(f"'{v}' is one of the CLI's own flags; it cannot be a parameter name")
         return v
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if self.type == "enum" and not self.choices:
-            raise ValueError(f"{self.name}: enum parametresi 'choices' ister")
+            raise ValueError(f"{self.name}: an enum parameter requires 'choices'")
         if self.type != "enum" and self.choices is not None:
-            raise ValueError(f"{self.name}: 'choices' yalnız enum parametresinde olur")
+            raise ValueError(f"{self.name}: 'choices' is only allowed on enum parameters")
         if self.default is None:
             return self
         if self.required:
-            raise ValueError(f"{self.name}: zorunlu parametrenin varsayılanı olmaz")
+            raise ValueError(f"{self.name}: a required parameter cannot have a default")
         if self.type == "file":
-            raise ValueError(f"{self.name}: file parametresinin varsayılanı olmaz")
+            raise ValueError(f"{self.name}: a file parameter cannot have a default")
         if not value_matches(self.type, self.default, self.choices):
             raise ValueError(
-                f"{self.name}: varsayılan {self.default!r} '{self.type}' tipine uymuyor"
+                f"{self.name}: default {self.default!r} does not match type '{self.type}'"
             )
         return self
 
 
 def value_matches(type_: str, value: Any, choices: list[str] | None) -> bool:
-    """Değer parametre tipine uyuyor mu — manifest varsayılanları ve hub'a gelen params için."""
+    """Whether a value matches the parameter type — for manifest defaults and incoming params."""
     match type_:
         case "string":
             return isinstance(value, str)
@@ -120,20 +120,18 @@ def value_matches(type_: str, value: Any, choices: list[str] | None) -> bool:
 
 class Mount(_Strict):
     name: str | None = Field(
-        default=None, pattern=MOUNT_NAME, description="host yolu MSHUB_MOUNT_<NAME> env'inden"
+        default=None,
+        pattern=MOUNT_NAME,
+        description="host path from the MSHUB_MOUNT_<NAME> env variable",
     )
-    volume: str | None = Field(
-        default=None, pattern=VOLUME_NAME, description="adlandırılmış Docker volume"
-    )
+    volume: str | None = Field(default=None, pattern=VOLUME_NAME, description="named Docker volume")
     target: str = Field(pattern=r"^/")
     mode: Literal["ro", "rw"] = "ro"
 
     @model_validator(mode="after")
     def _one_source(self) -> Self:
         if (self.name is None) == (self.volume is None):
-            raise ValueError(
-                f"{self.target}: bağlama ya 'name' ya 'volume' taşır, ikisini birden değil"
-            )
+            raise ValueError(f"{self.target}: a mount takes either 'name' or 'volume', not both")
         return self
 
     @property
@@ -142,7 +140,7 @@ class Mount(_Strict):
 
 
 class Weight(_Strict):
-    repo: str = Field(pattern=HF_REPO, description="Hugging Face repo kimliği")
+    repo: str = Field(pattern=HF_REPO, description="Hugging Face repo id")
     allow_patterns: list[str] | None = None
 
     @property
@@ -152,7 +150,7 @@ class Weight(_Strict):
     @property
     def download_command(self) -> str:
         cmd = f"hf download {self.repo}"
-        # hf'nin --include'u her desen için tekrarlanır; ardındaki çıplak değerler dosya adı sayılır.
+        # hf's --include is repeated per pattern; bare values after it are taken as file names.
         for pattern in self.allow_patterns or []:
             cmd += f' --include "{pattern}"'
         return cmd
@@ -164,7 +162,7 @@ class Output(_Strict):
 
 
 class Ui(_Strict):
-    host_port: int = Field(ge=1024, le=65535, description="127.0.0.1'e yayınlanır")
+    host_port: int = Field(ge=1024, le=65535, description="published to 127.0.0.1")
     path: str = Field(default="/", pattern=r"^/")
 
 
@@ -174,9 +172,11 @@ class Example(_Strict):
 
 
 class Manifest(_Strict):
-    name: str = Field(pattern=ENTRY_NAME, description="öğe dizininin adı (services/<name>/)")
+    name: str = Field(
+        pattern=ENTRY_NAME, description="name of the entry directory (services/<name>/)"
+    )
     kind: Literal["model", "app"]
-    version: str = Field(pattern=SEMVER, description="imaj etiketi: mshub-<name>:<version>")
+    version: str = Field(pattern=SEMVER, description="image tag: mshub-<name>:<version>")
     title: str
     summary: str
     description: str = ""
@@ -185,7 +185,7 @@ class Manifest(_Strict):
     gpu: bool = False
     vram_gb: float = Field(default=0, ge=0)
     port: int = Field(ge=1, le=65535)
-    idle_timeout: Duration | None = Field(default=None, description="vars.: model 10m, app never")
+    idle_timeout: Duration | None = Field(default=None, description="default: model 10m, app never")
     startup_timeout: Duration = "5m"
 
     weights: list[Weight] = []
@@ -200,7 +200,7 @@ class Manifest(_Strict):
     @classmethod
     def _not_reserved(cls, v: str) -> str:
         if v in RESERVED_ENTRY_NAMES:
-            raise ValueError(f"'{v}' ayrılmış bir ad")
+            raise ValueError(f"'{v}' is a reserved name")
         return v
 
     @field_validator("env")
@@ -208,49 +208,49 @@ class Manifest(_Strict):
     def _env_keys(cls, v: dict[str, str]) -> dict[str, str]:
         for key in v:
             if not re.fullmatch(ENV_NAME, key):
-                raise ValueError(f"geçersiz env adı: {key!r}")
+                raise ValueError(f"invalid env name: {key!r}")
             if key in RESERVED_ENV:
-                raise ValueError(f"{key} hub tarafından verilir; manifestte olamaz")
+                raise ValueError(f"{key} is set by the hub; it cannot be in a manifest")
         return v
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if self.kind == "app":
             if self.ui is None:
-                raise ValueError("uygulama (kind: app) 'ui' ister")
+                raise ValueError("an app (kind: app) requires 'ui'")
             if self.params:
-                raise ValueError("uygulamanın parametresi olmaz (işi yok)")
+                raise ValueError("an app cannot have parameters (it takes no jobs)")
         elif self.ui is not None:
-            raise ValueError("'ui' yalnız uygulamalarda (kind: app) olur")
+            raise ValueError("'ui' is only allowed on apps (kind: app)")
         if self.gpu and self.vram_gb <= 0:
-            raise ValueError("gpu: true ise vram_gb > 0 olmalı")
+            raise ValueError("gpu: true requires vram_gb > 0")
         if not self.gpu and self.vram_gb != 0:
-            raise ValueError("gpu: false ise vram_gb 0 olmalı")
+            raise ValueError("gpu: false requires vram_gb 0")
         names = [p.name for p in self.params]
         if dup := {n for n in names if names.count(n) > 1}:
-            raise ValueError(f"tekrarlanan parametre: {sorted(dup)}")
+            raise ValueError(f"duplicate parameter: {sorted(dup)}")
         targets = [m.target for m in self.mounts]
         if dup := {t for t in targets if targets.count(t) > 1}:
-            raise ValueError(f"tekrarlanan bağlama hedefi: {sorted(dup)}")
+            raise ValueError(f"duplicate mount target: {sorted(dup)}")
         return self
 
     @property
     def idle_seconds(self) -> int | None:
-        """Etkin boşta kalma süresi (saniye); None = never."""
+        """Effective idle timeout (seconds); None = never."""
         default = "10m" if self.kind == "model" else "never"
         return duration_seconds(self.idle_timeout or default)
 
     @property
     def startup_seconds(self) -> int:
         seconds = duration_seconds(self.startup_timeout)
-        assert seconds is not None  # şema: startup_timeout 'never' olamaz (aşağıda denetlenir)
+        assert seconds is not None  # schema: startup_timeout cannot be 'never' (checked below)
         return seconds
 
     @field_validator("startup_timeout")
     @classmethod
     def _startup_finite(cls, v: str) -> str:
         if v == "never":
-            raise ValueError("startup_timeout 'never' olamaz")
+            raise ValueError("startup_timeout cannot be 'never'")
         return v
 
     @property
@@ -259,40 +259,40 @@ class Manifest(_Strict):
 
 
 class ManifestError(Exception):
-    """Okunamayan ya da geçersiz manifest; mesajı kullanıcıya gösterilir."""
+    """An unreadable or invalid manifest; its message is shown to the user."""
 
 
 def load_manifest(path: Path) -> Manifest:
-    """Manifesti okur ve doğrular; `name` dosyanın bulunduğu dizinin adına eşit olmalı."""
+    """Reads and validates a manifest; `name` must equal the name of the file's directory."""
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
-        raise ManifestError(f"{path}: okunamadı: {exc}") from exc
+        raise ManifestError(f"{path}: cannot read: {exc}") from exc
     if not isinstance(data, dict):
-        raise ManifestError(f"{path}: YAML bir eşleme (mapping) olmalı")
+        raise ManifestError(f"{path}: the YAML must be a mapping")
     try:
         manifest = Manifest.model_validate(data)
     except ValidationError as exc:
         errors = "; ".join(
-            f"{'.'.join(str(p) for p in e['loc']) or '<kök>'}: {e['msg']}" for e in exc.errors()
+            f"{'.'.join(str(p) for p in e['loc']) or '<root>'}: {e['msg']}" for e in exc.errors()
         )
         raise ManifestError(f"{path}: {errors}") from exc
     if manifest.name != path.parent.name:
         raise ManifestError(
-            f"{path}: name '{manifest.name}' dizin adına '{path.parent.name}' eşit olmalı"
+            f"{path}: name '{manifest.name}' must equal the directory name '{path.parent.name}'"
         )
     return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`python -m mshub_hub.manifest <mshub.yaml>...` — manifestleri doğrular."""
+    """`python -m mshub_hub.manifest <mshub.yaml>...` — validates manifests."""
     import sys
 
-    if hasattr(sys.stdout, "reconfigure"):  # Windows konsolu cp1252; Türkçe mesajlar için
+    if hasattr(sys.stdout, "reconfigure"):  # Windows console is cp1252; for non-ASCII text
         sys.stdout.reconfigure(encoding="utf-8")
     paths = [Path(p) for p in (sys.argv[1:] if argv is None else argv)]
     if not paths:
-        print("kullanım: python -m mshub_hub.manifest <mshub.yaml>...", file=sys.stderr)
+        print("usage: python -m mshub_hub.manifest <mshub.yaml>...", file=sys.stderr)
         return 2
     failed = 0
     for path in paths:
@@ -301,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"OK    {m.name} ({m.kind} {m.version})")
         except ManifestError as exc:
             failed += 1
-            print(f"HATA  {exc}")
+            print(f"ERROR {exc}")
     return 1 if failed else 0
 
 

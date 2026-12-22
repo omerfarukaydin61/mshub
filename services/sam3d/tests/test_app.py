@@ -13,7 +13,7 @@ from mshub_sam3d.core import Query, Reconstruction
 
 
 class FakeReconstructor:
-    """Sabit çıktılar döner; aldığı RGBA girdiyi ve ayarları kaydeder."""
+    """Returns fixed outputs; records the RGBA input and the settings it receives."""
 
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
@@ -39,7 +39,7 @@ def wait_ready(client: TestClient) -> None:
         if client.get("/healthz").status_code == 200:
             return
         time.sleep(0.01)
-    raise AssertionError("model hazır olmadı")
+    raise AssertionError("model did not become ready")
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def mask_png(w: int = 64, h: int = 48, box=(16, 12, 48, 36), mode: str = "L") ->
     x1, y1, x2, y2 = box
     values[y1:y2, x1:x2] = 255
     img = Image.fromarray(values, mode="L")
-    if mode == "RGBA":  # alfa kanallı maske: renk siyah, nesne opak
+    if mode == "RGBA":  # mask with alpha channel: colour black, object opaque
         rgba = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         rgba.putalpha(img)
         img = rgba
@@ -77,14 +77,14 @@ def mask_png(w: int = 64, h: int = 48, box=(16, 12, 48, 36), mode: str = "L") ->
 
 
 def cutout(w: int = 64, h: int = 48) -> bytes:
-    """Saydam zeminde opak bir kare: maskesi kendi alfasında."""
+    """An opaque square on transparent ground: its mask is its own alpha."""
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     img.paste((200, 50, 50, 255), (16, 12, 48, 36))
     return encode(img)
 
 
 def post(client: TestClient, image: bytes, mask: bytes | None = None, **params):
-    files = {"image": ("oda.jpg", image)}
+    files = {"image": ("room.jpg", image)}
     if mask is not None:
         files["mask"] = ("0.png", mask)
     return client.post("/api/infer", data={"params": json.dumps(params)}, files=files)
@@ -114,7 +114,7 @@ def test_load_error_calls_handler():
     seen: list[BaseException] = []
 
     def loader():
-        raise FileNotFoundError("pipeline.yaml yok")
+        raise FileNotFoundError("pipeline.yaml missing")
 
     with TestClient(create_app(loader, on_load_error=seen.append)) as c:
         for _ in range(200):
@@ -161,12 +161,12 @@ def test_mask_overrides_image_alpha(client, fake):
 @pytest.mark.parametrize(
     "image, mask, message",
     [
-        (photo(), None, "maske yok"),
-        (encode(Image.new("RGBA", (64, 48), (9, 9, 9, 255))), None, "maske yok"),
-        (photo(), mask_png(w=32), "aynı olmalı"),
-        (photo(), mask_png(box=(0, 0, 2, 2)), "çok küçük"),
-        (photo(), b"not-an-image", "maske okunamadı"),
-        (b"not-an-image", None, "görüntü okunamadı"),
+        (photo(), None, "no mask"),
+        (encode(Image.new("RGBA", (64, 48), (9, 9, 9, 255))), None, "no mask"),
+        (photo(), mask_png(w=32), "must equal the image size"),
+        (photo(), mask_png(box=(0, 0, 2, 2)), "too small"),
+        (photo(), b"not-an-image", "cannot read mask"),
+        (b"not-an-image", None, "cannot read image"),
     ],
 )
 def test_bad_inputs(client, fake, image, mask, message):
@@ -179,11 +179,11 @@ def test_bad_inputs(client, fake, image, mask, message):
 @pytest.mark.parametrize(
     "params, message",
     [
-        ({"steps": 0}, "'steps' 1–50"),
-        ({"steps": 51}, "'steps' 1–50"),
-        ({"steps": "10"}, "'steps' tam sayı"),
+        ({"steps": 0}, "'steps' must be in the range 1–50"),
+        ({"steps": 51}, "'steps' must be in the range 1–50"),
+        ({"steps": "10"}, "'steps' must be an integer"),
         ({"seed": -1}, "'seed'"),
-        ({"seed": True}, "'seed' tam sayı"),
+        ({"seed": True}, "'seed' must be an integer"),
     ],
 )
 def test_param_ranges(client, params, message):
@@ -201,7 +201,7 @@ def test_zip_contents(client):
     assert files["mesh.glb"] == b"glb-bytes" and files["splat.ply"] == b"ply-bytes"
     result = json.loads(files["result.json"])
     assert result["outputs"] == ["result.json", "mesh.glb", "splat.ply", "input.png"]
-    assert result["image"] == {"filename": "oda.jpg", "width": 64, "height": 48}
+    assert result["image"] == {"filename": "room.jpg", "width": 64, "height": 48}
     assert result["mask_source"] == "mask"
     assert (result["steps"], result["seed"]) == (12, 7)
     assert (result["faces"], result["vertices"], result["gaussians"]) == (12, 8, 100)
@@ -211,10 +211,10 @@ def test_zip_contents(client):
 
 
 def test_exif_orientation_matches_mask(client, fake):
-    """sam3 maskeleri EXIF yönü uygulanmış boyutta: 64x48 görüntü 90° döndürülmüş kayıtlı."""
+    """sam3 masks have the EXIF-oriented size: the 64x48 image is stored rotated by 90°."""
     img = Image.new("RGB", (48, 64), (1, 2, 3))
     exif = img.getexif()
-    exif[0x0112] = 6  # 90° saat yönünde göster
+    exif[0x0112] = 6  # show rotated 90° clockwise
     buf = io.BytesIO()
     img.save(buf, format="JPEG", exif=exif)
     r = post(client, buf.getvalue(), mask_png(w=64, h=48))
@@ -228,7 +228,7 @@ def test_missing_params_and_image(client):
     r = client.post("/api/infer", data={"params": "{}"})
     assert r.status_code == 400 and "--image" in r.json()["error"]
     r = client.post("/api/infer", data={"params": "[1]"}, files={"image": ("a.jpg", photo())})
-    assert r.status_code == 400 and "JSON nesnesi" in r.json()["error"]
+    assert r.status_code == 400 and "JSON object" in r.json()["error"]
 
 
 def test_model_failure_is_500_and_worker_survives():

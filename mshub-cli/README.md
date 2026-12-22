@@ -1,55 +1,57 @@
 # mshub-cli
 
-`mshub` komutu: hub'ın ince HTTP istemcisi.
-- Öğenin manifestinden bayrak kurar, girdi dosyalarını yükler.
-- İşi izler, sonucu bulunulan klasöre üzerine yazmadan açar.
-- Uygulama arayüzlerini tarayıcıda açar.
+English · [Türkçe](README.tr.md)
 
-Host aracıdır; Dockerfile'ı ve compose servisi yoktur
-([../mshub-docs/kararlar/0007-her-yerde-python.md](../mshub-docs/kararlar/0007-her-yerde-python.md)).
+The `mshub` command: a thin HTTP client for the hub.
+- Builds flags from the entry's manifest and uploads the input files.
+- Follows the job and extracts the result into the current folder without overwriting anything.
+- Opens app UIs in the browser.
 
-Dil / çatı: Python ≥ 3.12, `httpx2`, `rich` (`uv`). Argümanlar stdlib `argparse` ile.
+It is a host tool; it has no Dockerfile and no compose service
+([../mshub-docs/decisions/0007-python-everywhere.md](../mshub-docs/decisions/0007-python-everywhere.md)).
 
-## Kurulum ve çalıştırma
+Language / framework: Python ≥ 3.12, `httpx2`, `rich` (`uv`). Arguments use the stdlib `argparse`.
+
+## Installing and running
 
 ```powershell
-uv tool install --editable ./mshub-cli     # şemsiye kökünden; mshub PATH'e girer
-setx MSHUB_URL http://127.0.0.1:7700       # bir kez; sonra yeni terminal aç
+uv tool install --editable ./mshub-cli     # from the umbrella root; puts mshub on PATH
+setx MSHUB_URL http://127.0.0.1:7700       # once; then open a new terminal
 
-mshub                                      # durum tablosu: her öğe yeşil / turuncu / kırmızı
+mshub                                      # status table: every entry green / orange / red
 mshub info echo
-mshub run echo --msg merhaba --file .\bir.jpg
+mshub run echo --msg hello --file .\one.jpg
 mshub ps
 ```
 
-Testler (bu dizinde): `uv run pytest`. Testler taklit bir hub'a karşı koşar
-(httpx2 `MockTransport`); gerçek hub gerekmez.
+Tests (in this directory): `uv run pytest`. The tests run against a fake hub
+(httpx2 `MockTransport`); no real hub is needed.
 
-## Agent skill'i
+## Agent skill
 
-`skill/SKILL.md` başka Claude oturumlarına mshub'ın nasıl kullanılacağını anlatır:
-`mshub` ile durum, `info` ile parametreler, `run --json` ile iş, çıkış koduyla sonuç.
-Bayrakları ve modelleri tekrar etmez, onları CLI'dan öğretir. Kurulum: şemsiye kökünde
-`make install-skill`.
+`skill/SKILL.md` tells other Claude sessions how to use mshub: status with `mshub`, parameters
+with `info`, a job with `run --json`, the outcome from the exit code. It does not repeat flags
+or models; it teaches agents to get them from the CLI. To install: `make install-skill` in the
+umbrella root.
 
-## Ortam değişkenleri
+## Environment variables
 
-| Değişken | Örnek | Açıklama |
+| Variable | Example | Description |
 |---|---|---|
-| `MSHUB_URL` | `http://127.0.0.1:7700` | hub taban adresi (Windows kullanıcı env'i); varsayılanı yok |
+| `MSHUB_URL` | `http://127.0.0.1:7700` | hub base address (Windows user env); no default |
 
-## Komutlar
+## Commands
 
-Komutlar, bayrak kuralları ve çıkış kodları
-[03-sozlesmeler.md §5](../mshub-docs/03-sozlesmeler.md#5-cli-yüzü-kullanıcı--cli)'te.
+Commands, flag rules and exit codes are in
+[03-contracts.md §5](../mshub-docs/03-contracts.md#5-cli-surface-user--cli).
 
-## Modüller (`src/mshub_cli/`)
+## Modules (`src/mshub_cli/`)
 
-| Modül | İş |
+| Module | Role |
 |---|---|
-| `cli.py` | komutlar, iş yoklama (Ctrl+C ile iptal), `main` |
-| `client.py` | hub API istemcisi; hata nesnesi → `CliError`, ulaşılamayan hub → çıkış 3 |
-| `params.py` | manifest parametrelerinden `run` bayrakları ve tip dönüşümü |
-| `output.py` | sonuç zip'ini güvenli ve üzerine yazmadan açma |
-| `render.py` | tablolar; `info`, `run --help` ve `docs` için tek kaynaktan markdown yardım |
-| `errors.py` | çıkış kodları ve hub hata kodu eşlemesi (03 §4) |
+| `cli.py` | commands, job polling (cancel with Ctrl+C), `main` |
+| `client.py` | hub API client; error object → `CliError`, unreachable hub → exit 3 |
+| `params.py` | `run` flags from manifest parameters, and type conversion |
+| `output.py` | extracting the result zip safely and without overwriting |
+| `render.py` | tables; markdown help from a single source for `info`, `run --help` and `docs` |
+| `errors.py` | exit codes and the hub error code mapping (03 §4) |

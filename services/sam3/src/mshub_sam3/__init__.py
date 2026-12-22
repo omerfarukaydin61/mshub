@@ -1,1 +1,1 @@
-"""mshub sam3 öğesi: SAM 3.1 ile görüntü segmentasyonu (mshub-docs/kararlar/0009)."""
+"""mshub sam3 entry: image segmentation with SAM 3.1 (mshub-docs/decisions/0009)."""

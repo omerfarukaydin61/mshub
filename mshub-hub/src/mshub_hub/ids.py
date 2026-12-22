@@ -1,4 +1,4 @@
-"""İş kimlikleri: ULID (48 bit ms zaman damgası + 80 bit rastgele, Crockford base32)."""
+"""Job ids: ULID (48-bit ms timestamp + 80 random bits, Crockford base32)."""
 
 import os
 import time

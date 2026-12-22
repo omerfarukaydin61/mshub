@@ -29,14 +29,14 @@ def test_healthz_loading_then_ready():
 def test_infer_echoes_params_and_files(client):
     r = client.post(
         "/api/infer",
-        data={"params": json.dumps({"msg": "merhaba"})},
-        files={"file": ("x.txt", b"icerik", "text/plain")},
+        data={"params": json.dumps({"msg": "hello"})},
+        files={"file": ("x.txt", b"sample", "text/plain")},
     )
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
     z = unzip(r.content)
-    assert z["files/x.txt"] == b"icerik"
+    assert z["files/x.txt"] == b"sample"
     result = json.loads(z["result.json"])
-    assert result["params"] == {"msg": "merhaba"}
+    assert result["params"] == {"msg": "hello"}
     assert result["outputs"] == ["result.json", "files/x.txt"]
     assert result["files"][0] == {
         "param": "file",
@@ -66,9 +66,9 @@ def test_infer_same_filename_twice_does_not_collide(client):
 @pytest.mark.parametrize(
     ("data", "fragment"),
     [
-        ({}, "eksik"),
-        ({"params": "not json"}, "geçerli JSON"),
-        ({"params": "[1]"}, "nesnesi"),
+        ({}, "missing"),
+        ({"params": "not json"}, "valid JSON"),
+        ({"params": "[1]"}, "JSON object"),
         ({"params": json.dumps({"sleep": -1})}, "sleep"),
         ({"params": json.dumps({"sleep": True})}, "sleep"),
     ],
@@ -87,7 +87,7 @@ def test_infer_fail_is_500_and_worker_stays_usable(client):
 def test_parse_duration_and_safe_name():
     assert parse_duration("2s") == 2 and parse_duration("1m") == 60 and parse_duration("0s") == 0
     with pytest.raises(ValueError):
-        parse_duration("2 sn")
+        parse_duration("2 s")
     assert safe_name("../../etc/passwd") == "passwd"
     assert safe_name("C:\\a\\b.png") == "b.png"
     assert safe_name("..") == "file"

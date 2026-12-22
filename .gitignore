@@ -1,13 +1,13 @@
-# Paylaşılan veri — git'e girmez (çıktılar üretilir, cache indirilir).
+# Shared data, not in git (outputs are generated, caches are downloaded).
 volumes/
 
-# Ortam (sırlar). Şablonu .env.example takip edilir.
+# Environment (secrets). Its template .env.example is tracked.
 .env
 
-# Geçici çalışma dosyaları (iş başına alt dizin, iş sonunda silinir)
+# Temporary working files (one subdirectory per task, deleted when it is done)
 .tmp/
 
-# Editör / OS
+# Editor / OS
 .vscode/
 .idea/
 .DS_Store

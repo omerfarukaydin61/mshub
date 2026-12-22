@@ -1,4 +1,4 @@
-"""Birim testleri için sahte Docker katmanı, sahte worker'lar ve geçici bir öğe ağacı."""
+"""Fake Docker layer, fake workers and a temporary entry tree for the unit tests."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ MANIFESTS = {
         kind: model
         port: 8000
         params:
-          - {name: msg, type: string, default: "merhaba"}
+          - {name: msg, type: string, default: "hello"}
           - {name: file, type: file}
           - {name: sleep, type: float, default: 0}
           - {name: fail, type: bool, default: false}
@@ -64,7 +64,7 @@ def write_tree(root: Path) -> None:
     for name, body in MANIFESTS.items():
         directory = root / "src" / "services" / name
         directory.mkdir(parents=True)
-        header = f"name: {name}\nversion: 0.1.0\ntitle: {name}\nsummary: test öğesi {name}\n"
+        header = f"name: {name}\nversion: 0.1.0\ntitle: {name}\nsummary: test entry {name}\n"
         (directory / "mshub.yaml").write_text(
             header + textwrap.dedent(body).lstrip(), encoding="utf-8"
         )
@@ -74,7 +74,7 @@ def write_tree(root: Path) -> None:
 
 
 class FakeBackend:
-    """Docker'ın bellekte taklidi: imajlar, konteynerler, volume'lar."""
+    """In-memory imitation of Docker: images, containers, volumes."""
 
     def __init__(self) -> None:
         self.tags: set[str] = set()
@@ -102,7 +102,7 @@ class FakeBackend:
         pass
 
     def run(self, spec: RunSpec) -> None:
-        assert spec.name not in self.containers, "eski konteyner önce kaldırılmalı"
+        assert spec.name not in self.containers, "the old container must be removed first"
         self.runs.append(spec)
         self.containers[spec.name] = {"status": "running", "labels": dict(spec.labels)}
 
@@ -117,12 +117,12 @@ class FakeBackend:
         return [ContainerInfo(n, c["status"], c["labels"]) for n, c in self.containers.items()]
 
     def logs(self, name: str, tail: int) -> str | None:
-        return f"{name} log satırı\n" if name in self.containers else None
+        return f"{name} log line\n" if name in self.containers else None
 
     def follow_logs(self, name: str, tail: int) -> Iterator[bytes] | None:
         if name not in self.containers:
             return None
-        return iter([f"{name} log satırı\n".encode(), b"yeni satir\n"])
+        return iter([f"{name} log line\n".encode(), b"new line\n"])
 
     def remove_volume(self, name: str) -> bool:
         if name in self.volumes:
@@ -140,11 +140,11 @@ def make_zip(files: dict[str, bytes]) -> bytes:
 
 
 class FakeWorkers:
-    """Konteyner adına giden HTTP isteklerini cevaplar (httpx2 MockTransport işleyicisi)."""
+    """Answers HTTP requests sent to a container name (httpx2 MockTransport handler)."""
 
     def __init__(self, backend: FakeBackend) -> None:
         self.backend = backend
-        self.unhealthy_polls: dict[str, int] = defaultdict(int)  # 503 dönecek yoklama sayısı
+        self.unhealthy_polls: dict[str, int] = defaultdict(int)  # number of polls that return 503
         self.health_calls: dict[str, int] = defaultdict(int)
         self.requests: list[bytes] = []
 
@@ -152,7 +152,7 @@ class FakeWorkers:
         host = request.url.host
         container = self.backend.containers.get(host)
         if container is None or container["status"] != "running":
-            raise httpx2.ConnectError(f"{host} yok", request=request)
+            raise httpx2.ConnectError(f"{host} not found", request=request)
         if request.method == "GET":
             self.health_calls[host] += 1
             if self.health_calls[host] <= self.unhealthy_polls[host]:
@@ -165,11 +165,11 @@ class FakeWorkers:
             await asyncio.sleep(params["sleep"])
         if params.get("crash"):
             container["status"] = "exited"
-            raise httpx2.RemoteProtocolError("bağlantı koptu", request=request)
+            raise httpx2.RemoteProtocolError("connection lost", request=request)
         if params.get("fail"):
-            return httpx2.Response(500, json={"error": "istenen hata"})
-        if params.get("msg") == "kötü":
-            return httpx2.Response(400, json={"error": "anlamsız mesaj"})
+            return httpx2.Response(500, json={"error": "requested error"})
+        if params.get("msg") == "bad":
+            return httpx2.Response(400, json={"error": "meaningless message"})
         result = {"outputs": ["result.json"], "params": params}
         return httpx2.Response(
             200,
@@ -202,7 +202,7 @@ def make_settings(root: Path, **overrides) -> Settings:
         "hf_cache_dir": root / "hf",
         "job_retention_s": 3600,
         "vram_budget_gb": 15,
-        "reap_interval_s": 3600,  # testler toplayıcıyı elle çağırır
+        "reap_interval_s": 3600,  # tests call the reaper by hand
         "network": "mshub-test",
         "mounts": {"MSHUB_MOUNT_THING": "C:/Users/test/thing"},
     }
@@ -246,7 +246,7 @@ def wait_job(client: TestClient, job_id: str, timeout: float = 5.0) -> dict:
         if job["state"] in ("done", "error", "cancelled"):
             return job
         time.sleep(0.01)
-    raise AssertionError(f"iş bitmedi: {job}")
+    raise AssertionError(f"job did not finish: {job}")
 
 
 def wait_state(client: TestClient, job_id: str, state: str, timeout: float = 5.0) -> None:
@@ -255,7 +255,7 @@ def wait_state(client: TestClient, job_id: str, state: str, timeout: float = 5.0
         if client.get(f"/api/jobs/{job_id}").json()["state"] == state:
             return
         time.sleep(0.01)
-    raise AssertionError(f"iş {state} olmadı")
+    raise AssertionError(f"job never became {state}")
 
 
 def entry_states(client: TestClient) -> dict[str, str]:

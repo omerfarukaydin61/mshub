@@ -1,10 +1,10 @@
 [project]
 name = "mshub-sam3"
 version = "0.1.0"
-description = "mshub sam3 öğesi: SAM 3.1 ile metin / örnek kutu istemli görüntü segmentasyonu"
+description = "mshub sam3 entry: image segmentation with SAM 3.1 from text / example box prompts"
 requires-python = ">=3.12,<3.13"
-# Model bağımlılıkları yalnız Linux'ta (konteyner). Host'ta (Windows) yalnız sözleşme
-# katmanı kurulur; birim testleri taklit segmentleyiciyle koşar.
+# Model dependencies only on Linux (the container). On the host (Windows) only the contract
+# layer is installed; unit tests run with a fake segmenter.
 dependencies = [
     "fastapi>=0.168.3",
     "numpy>=1.26,<2",
@@ -18,7 +18,7 @@ dependencies = [
     "huggingface-hub>=1.0 ; sys_platform == 'linux'",
     "psutil>=7.0 ; sys_platform == 'linux'",
     "pycocotools>=2.0.11 ; sys_platform == 'linux'",
-    # sam3.model_builder `import pkg_resources` yapar; setuptools 82'de kaldırıldı.
+    # sam3.model_builder does `import pkg_resources`; removed in setuptools 82.
     "setuptools>=80,<82 ; sys_platform == 'linux'",
 ]
 
@@ -45,7 +45,8 @@ environments = [
 [tool.uv.sources]
 torch = { index = "pytorch-cu128" }
 torchvision = { index = "pytorch-cu128" }
-# Karar 0009: 3.1 checkpoint'inin görüntü modeline anahtar uyumu bu commit'te denendi.
+# Decision 0009: this commit was tested for matching keys between the 3.1 checkpoint and the
+# image model.
 sam3 = { git = "https://github.com/facebookresearch/sam3", rev = "8a0d491a3db545df8ef4a72893a01dbb5de8a33d" }
 
 [[tool.uv.index]]

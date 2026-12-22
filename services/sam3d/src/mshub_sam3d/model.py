@@ -1,10 +1,11 @@
-"""SAM 3D Objects çıkarımı: yalnız konteynerde içe aktarılır.
+"""SAM 3D Objects inference: imported only in the container.
 
-Ağırlıklar salt-okur HF cache'ten (`HF_HUB_OFFLINE=1`): `facebook/sam-3d-objects`'in
-`checkpoints/` klasörü ve derinlik için MoGe. Upstream bütün modelleri (~13 GB, fp32) aynı
-anda GPU'ya koyar (resmi gereksinim 32 GB VRAM). Burada modeller CPU'da kurulur; her model
-çağrılmadan hemen önce GPU'ya alınır, o an GPU'da olan diğeri CPU'ya iner. Tepe VRAM en büyük
-tek modelle (seyrek yapı üreticisi) ve onun çalışma belleğiyle sınırlı kalır.
+Weights come from the read-only HF cache (`HF_HUB_OFFLINE=1`): the `checkpoints/` folder of
+`facebook/sam-3d-objects`, and MoGe for depth. Upstream puts all models (~13 GB, fp32) on the GPU
+at once (official requirement: 32 GB VRAM). Here the models are built on the CPU; each model moves
+to the GPU right before it is called, and the one on the GPU at that moment moves to the CPU. Peak
+VRAM stays bounded by the largest single model (the sparse structure generator) and its working
+memory.
 """
 
 from __future__ import annotations
@@ -34,8 +35,8 @@ from sam3d_objects.pipeline.inference_pipeline_pointmap import (
 log = logging.getLogger("mshub_sam3d")
 
 PIPELINE = "checkpoints/pipeline.yaml"
-# Hydra hedefleri yalnız bu paketlerden: yapılandırma dosyası kod çalıştırmasın
-# (upstream notebook/inference.py'deki beyaz listeyle aynı).
+# Hydra targets only from these packages: the config file must not run arbitrary code
+# (same as the whitelist in upstream's notebook/inference.py).
 ALLOWED_TARGETS = {"sam3d_objects", "torch", "torchvision", "moge"}
 
 
@@ -49,7 +50,7 @@ def snapshot_revision(path: str) -> str | None:
 
 
 def release_ram() -> None:
-    """Serbest kalan belleği işletim sistemine geri verir (glibc `malloc_trim`)."""
+    """Returns freed memory to the operating system (glibc `malloc_trim`)."""
     ctypes.CDLL("libc.so.6").malloc_trim(0)
 
 
@@ -57,7 +58,7 @@ def check_targets(node: Any, where: str = "") -> None:
     if isinstance(node, DictConfig):
         for key, value in node.items_ex(resolve=False):
             if key == "_target_" and str(value).split(".", 1)[0] not in ALLOWED_TARGETS:
-                raise RuntimeError(f"pipeline.yaml: izin verilmeyen hedef {value} ({where})")
+                raise RuntimeError(f"pipeline.yaml: target not allowed: {value} ({where})")
             check_targets(value, f"{where}.{key}")
     elif isinstance(node, ListConfig):
         for i, value in enumerate(node):
@@ -65,7 +66,7 @@ def check_targets(node: Any, where: str = "") -> None:
 
 
 class Swapper:
-    """GPU'da aynı anda tek model: her modelin `forward`'undan önce o model GPU'ya alınır."""
+    """One model on the GPU at a time: each model moves to the GPU right before its `forward`."""
 
     def __init__(self, device: torch.device) -> None:
         self.device = device
@@ -86,7 +87,7 @@ class Swapper:
         self.moves += 1
 
     def park(self) -> None:
-        """İş bitince GPU'daki modeli CPU'ya indirir: boştayken VRAM ~ yalnız MoGe."""
+        """Moves the model on the GPU to the CPU after the job: idle VRAM is ~ MoGe only."""
         if self.current is not None:
             self.current.to("cpu")
             self.current = None
@@ -94,7 +95,7 @@ class Swapper:
 
 
 class Pipeline(InferencePipelinePointMap):
-    """Modeller CPU'da kurulur (upstream `with self.device:` içinde doğrudan GPU'da kurar)."""
+    """Models are built on the CPU (upstream: directly on the GPU, in `with self.device:`)."""
 
     def instantiate_and_load_from_pretrained(self, config, ckpt_path, **kwargs):
         kwargs["device"] = "cpu"
@@ -141,7 +142,7 @@ class Sam3D:
             key: output[key].detach().float().cpu().reshape(-1).tolist()
             for key in ("translation", "rotation", "scale")
         }
-        pose["scale"] = pose["scale"][:1]  # üç eksende aynı (upstream ortalaması)
+        pose["scale"] = pose["scale"][:1]  # same on all three axes (upstream averages it)
         release_ram()
         return Reconstruction(
             glb=glb,
@@ -171,10 +172,10 @@ def load(repo: str, depth_repo: str) -> Sam3D:
     depth = config.depth_model.model.get("pretrained_model_name_or_path")
     if depth != depth_repo:
         raise RuntimeError(
-            f"pipeline.yaml derinlik modeli {depth!r}, manifest {depth_repo!r} diyor"
+            f"pipeline.yaml has depth model {depth!r}, the manifest says {depth_repo!r}"
         )
     config._target_ = f"{Pipeline.__module__}.{Pipeline.__qualname__}"
-    config.rendering_engine = "pytorch3d"  # nvdiffrast imajda yok; render yolu kullanılmıyor
+    config.rendering_engine = "pytorch3d"  # no nvdiffrast in the image; render path unused
     config.compile_model = False
     config.workspace_dir = os.path.dirname(config_file)
 
@@ -188,7 +189,7 @@ def load(repo: str, depth_repo: str) -> Sam3D:
         swapper.attach(embedder)
     torch.cuda.empty_cache()
     log.info(
-        "SAM 3D Objects yüklendi (%.0f sn); boştaki VRAM %.1f GB",
+        "SAM 3D Objects loaded (%.0f s); idle VRAM %.1f GB",
         time.perf_counter() - started,
         torch.cuda.memory_reserved() / 2**30,
     )

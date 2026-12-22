@@ -13,7 +13,7 @@ from mshub_cli.errors import CliError
 from mshub_cli.output import extract
 from mshub_cli.render import duration
 
-# ── ortam ve hub'a ulaşma ────────────────────────────────────────────────────
+# ── environment and reaching the hub ─────────────────────────────────────────
 
 
 def test_no_url(cli):
@@ -26,27 +26,27 @@ def test_help_needs_no_hub(cli):
     code, out, _ = cli("ls", "--help", env={})
     assert code == 0 and "--tag" in out
     code, out, _ = cli("--help", env={})
-    assert code == 0 and "komutlar" in out
+    assert code == 0 and "commands" in out
 
 
 def test_hub_unreachable(capsys):
     def refuse(request):
-        raise httpx2.ConnectError("bağlantı reddedildi", request=request)
+        raise httpx2.ConnectError("connection refused", request=request)
 
     code = main(
         ["ls"], env={"MSHUB_URL": "http://127.0.0.1:7700"}, transport=httpx2.MockTransport(refuse)
     )
     stderr = capsys.readouterr().err
     assert code == 3
-    assert "ulaşılamıyor" in stderr and "make up" in stderr
+    assert "cannot reach the hub" in stderr and "make up" in stderr
 
 
-def test_usage_error_is_turkish(cli):
+def test_unknown_flag_is_a_usage_error(cli):
     code, _, stderr = cli("ls", "--bogus")
-    assert code == 2 and "tanınmayan argümanlar" in stderr
+    assert code == 2 and "unrecognized arguments" in stderr
 
 
-# ── katalog ──────────────────────────────────────────────────────────────────
+# ── catalog ──────────────────────────────────────────────────────────────────
 
 
 def test_ls(cli):
@@ -54,26 +54,26 @@ def test_ls(cli):
     assert code == 0
     for name in ("echo", "typed", "sam", "gui", "broken"):
         assert name in out
-    assert "[type=literal]" in out  # hata metni markup sanılmadı
+    assert "[type=literal]" in out  # the error text was not taken for markup
     rows = {line.split()[0]: line for line in out.splitlines() if line.strip()}
-    assert "● hazır iş yapıyor" in rows["typed"]
-    assert "● açılabilir" in rows["echo"]
-    assert "● açılabilir ilk çalıştırmada derlenir" in rows["gui"]
-    assert "● açılamaz ağırlık yok → mshub info sam" in rows["sam"]
-    assert "● açılamaz manifest geçersiz" in rows["broken"]
-    assert "● hazır  ● açılabilir  ● açılamaz" in out and "VRAM: 0 / 15 GB" in out
+    assert "● ready running a job" in rows["typed"]
+    assert "● startable" in rows["echo"]
+    assert "● startable built on first run" in rows["gui"]
+    assert "● blocked weights missing → mshub info sam" in rows["sam"]
+    assert "● blocked invalid manifest" in rows["broken"]
+    assert "● ready  ● startable  ● blocked" in out and "VRAM: 0 / 15 GB" in out
     assert "mshub --help" not in out
-    code, out, _ = cli("ls", "--tag", "deneme")
+    code, out, _ = cli("ls", "--tag", "demo")
     assert "typed" in out and "echo" not in out
-    code, _, stderr = cli("ls", "--tag", "yok")
-    assert code == 0 and "eşleşen öğe yok" in stderr
+    code, _, stderr = cli("ls", "--tag", "nope")
+    assert code == 0 and "no matching entries" in stderr
 
 
 def test_bare_mshub_is_the_status_board(cli):
     code, out, _ = cli()
     assert code == 0
-    assert "● açılamaz" in out and "VRAM: 0 / 15 GB" in out
-    assert "komutlar: mshub --help" in out
+    assert "● blocked" in out and "VRAM: 0 / 15 GB" in out
+    assert "commands: mshub --help" in out
 
 
 def test_bare_mshub_needs_the_hub(cli):
@@ -84,27 +84,27 @@ def test_bare_mshub_needs_the_hub(cli):
 def test_info(cli):
     code, out, _ = cli("info", "sam")
     assert code == 0
-    assert "Segmentasyon" in out and "hf download facebook/sam3" in out
+    assert "Segmentation" in out and "hf download facebook/sam3" in out
     code, out, _ = cli("info", "gui")
     assert "mshub open gui" in out and "18188" in out
 
 
 def test_info_unknown_and_invalid(cli):
     code, _, stderr = cli("info", "nope")
-    assert code == 2 and "katalogda yok" in stderr and "mshub ls" in stderr
+    assert code == 2 and "not in the catalog" in stderr and "mshub ls" in stderr
     code, _, stderr = cli("info", "broken")
-    assert code == 2 and "geçersiz manifest" in stderr
+    assert code == 2 and "invalid manifest" in stderr
 
 
 def test_docs(cli, tmp_path):
-    code, _, stderr = cli("docs", "--out", "katalog.md")
-    assert code == 0 and "katalog.md" in stderr
-    text = (tmp_path / "katalog.md").read_text(encoding="utf-8")
+    code, _, stderr = cli("docs", "--out", "catalog.md")
+    assert code == 0 and "catalog.md" in stderr
+    text = (tmp_path / "catalog.md").read_text(encoding="utf-8")
     for name in ("echo", "typed", "sam", "gui", "broken"):
         assert f'<a id="{name}"></a>' in text
-    assert "`--msg METİN`" in text and "hf download facebook/sam3" in text
+    assert "`--msg TEXT`" in text and "hf download facebook/sam3" in text
     code, out, _ = cli("docs")
-    assert out.startswith("# mshub kataloğu")
+    assert out.startswith("# mshub catalog")
 
 
 # ── run ──────────────────────────────────────────────────────────────────────
@@ -114,40 +114,40 @@ def test_run_help(cli, hub):
     code, out, _ = cli("run", "echo", "--help")
     assert code == 0
     assert "--msg" in out and "--fail / --no-fail" in out and "--keep" in out
-    assert "mshub run echo --msg merhaba" in out
+    assert "mshub run echo --msg hello" in out
     assert hub.submitted == []
     code, out, _ = cli("run", "--help")
-    assert code == 0 and "mshub run <ad> --help" in out
+    assert code == 0 and "mshub run <name> --help" in out
 
 
 def test_run_writes_result_and_cleans_up(cli, hub, tmp_path):
-    (tmp_path / "bir.jpg").write_bytes(b"JPEG")
-    code, out, stderr = cli("run", "echo", "--msg", "hi", "--file", "bir.jpg", "--keep", "30m")
+    (tmp_path / "one.jpg").write_bytes(b"JPEG")
+    code, out, stderr = cli("run", "echo", "--msg", "hi", "--file", "one.jpg", "--keep", "30m")
     assert code == 0, stderr
     sent = hub.submitted[0]
     assert sent["fields"]["entry"] == "echo" and sent["fields"]["keep"] == "30m"
-    assert json.loads(sent["fields"]["params"]) == {"msg": "hi"}  # varsayılanları hub doldurur
-    assert sent["files"] == {"file": ("bir.jpg", b"JPEG")}
+    assert json.loads(sent["fields"]["params"]) == {"msg": "hi"}  # the hub fills in the defaults
+    assert sent["files"] == {"file": ("one.jpg", b"JPEG")}
     assert (tmp_path / "result.json").is_file()
     assert (tmp_path / "files" / "a.txt").read_bytes() == b"A"
-    assert "tamam" in stderr and "result.json" in out
-    assert hub.deleted == [next(iter(hub.jobs))]  # sonuç indirildi, hub'dakini sildi
+    assert "done" in stderr and "result.json" in out
+    assert hub.deleted == [next(iter(hub.jobs))]  # result downloaded, the hub's copy deleted
 
 
 def test_run_never_overwrites(cli, hub, tmp_path):
     cli("run", "echo")
-    (tmp_path / "files" / "a.txt").write_bytes(b"kullanicinin")
+    (tmp_path / "files" / "a.txt").write_bytes(b"the user's")
     code, _, _ = cli("run", "echo")
     assert code == 0
     second = list(hub.jobs)[1]
     sub = tmp_path / f"echo-{second[-8:].lower()}"
     assert (sub / "result.json").is_file()
-    assert (tmp_path / "files" / "a.txt").read_bytes() == b"kullanicinin"
+    assert (tmp_path / "files" / "a.txt").read_bytes() == b"the user's"
 
 
 def test_run_out_dir(cli, tmp_path):
-    code, _, _ = cli("run", "echo", "--out", "sonuc/bir")
-    assert code == 0 and (tmp_path / "sonuc" / "bir" / "result.json").is_file()
+    code, _, _ = cli("run", "echo", "--out", "results/one")
+    assert code == 0 and (tmp_path / "results" / "one" / "result.json").is_file()
 
 
 def test_run_param_types(cli, hub, tmp_path):
@@ -189,30 +189,30 @@ def test_run_param_types(cli, hub, tmp_path):
 
 def test_run_usage_errors(cli, hub, tmp_path):
     code, _, stderr = cli("run", "typed")
-    assert code == 2 and "--image zorunlu" in stderr
-    code, _, stderr = cli("run", "typed", "--image", "yok.png")
-    assert code == 2 and "dosya yok" in stderr
+    assert code == 2 and "--image is required" in stderr
+    code, _, stderr = cli("run", "typed", "--image", "missing.png")
+    assert code == 2 and "file not found" in stderr
     (tmp_path / "x.png").write_bytes(b"PNG")
-    code, _, stderr = cli("run", "typed", "--image", "x.png", "--count", "üç")
-    assert code == 2 and "tam sayı bekleniyor" in stderr
+    code, _, stderr = cli("run", "typed", "--image", "x.png", "--count", "three")
+    assert code == 2 and "expected an integer" in stderr
     code, _, stderr = cli("run", "typed", "--image", "x.png", "--mode", "slow")
-    assert code == 2 and "geçersiz seçim" in stderr
-    code, _, stderr = cli("run", "typed", "--image", "x.png", "--cfg", "{bozuk")
-    assert code == 2 and "geçerli JSON değil" in stderr
-    code, _, stderr = cli("run", "echo", "--ms", "kısaltma")  # kısaltma kabul edilmez
-    assert code == 2 and "tanınmayan" in stderr
+    assert code == 2 and "invalid choice" in stderr
+    code, _, stderr = cli("run", "typed", "--image", "x.png", "--cfg", "{broken")
+    assert code == 2 and "not valid JSON" in stderr
+    code, _, stderr = cli("run", "echo", "--ms", "abbreviated")  # abbreviated flags are rejected
+    assert code == 2 and "unrecognized" in stderr
     code, _, stderr = cli("run", "gui")
     assert code == 2 and "mshub open gui" in stderr
     assert hub.submitted == []
 
 
 def test_run_json(cli, tmp_path):
-    code, out, _ = cli("run", "echo", "--out", "sonuc", "--json")
+    code, out, _ = cli("run", "echo", "--out", "results", "--json")
     assert code == 0
     data = json.loads(out)
     assert data["job"]["state"] == "done"
-    root = (tmp_path / "sonuc").resolve().as_posix()
-    assert data["out"] == root  # agent başka dizinden de okuyabilsin: mutlak, `/` ayraçlı
+    root = (tmp_path / "results").resolve().as_posix()
+    assert data["out"] == root  # readable by an agent from any directory: absolute, `/`-separated
     assert sorted(data["files"]) == [f"{root}/files/a.txt", f"{root}/result.json"]
 
 
@@ -226,11 +226,11 @@ def test_run_progress_lines_without_terminal(cli, hub):
 
 def test_run_job_errors_map_to_exit_codes(cli, hub):
     cases = [
-        ({"code": "weights_missing", "error": "ağırlık yok", "hint": "hf download x/y"}, 4),
-        ({"code": "vram_busy", "error": "VRAM yetmiyor", "hint": "--evict"}, 4),
-        ({"code": "infer_failed", "error": "model patladı", "hint": ""}, 5),
-        ({"code": "bad_input", "error": "görüntü bozuk", "hint": ""}, 2),
-        ({"code": "crashed", "error": "kapandı", "hint": "mshub logs echo"}, 5),
+        ({"code": "weights_missing", "error": "weights missing", "hint": "hf download x/y"}, 4),
+        ({"code": "vram_busy", "error": "not enough VRAM", "hint": "--evict"}, 4),
+        ({"code": "infer_failed", "error": "the model blew up", "hint": ""}, 5),
+        ({"code": "bad_input", "error": "corrupt image", "hint": ""}, 2),
+        ({"code": "crashed", "error": "exited", "hint": "mshub logs echo"}, 5),
     ]
     for error, expected in cases:
         hub.script, hub.job_error = ["queued", "starting", "error"], error
@@ -241,15 +241,15 @@ def test_run_job_errors_map_to_exit_codes(cli, hub):
 
 def test_run_job_error_json(cli, hub):
     hub.script = ["error"]
-    hub.job_error = {"code": "infer_failed", "error": "patladı", "hint": ""}
+    hub.job_error = {"code": "infer_failed", "error": "blew up", "hint": ""}
     code, out, _ = cli("run", "echo", "--json")
     assert code == 5 and json.loads(out)["job"]["error"]["code"] == "infer_failed"
 
 
 def test_run_submit_rejected(cli, hub):
-    hub.submit_error = err("bad_params", "msg: 3 geçersiz (string)", "mshub run echo --help", 400)
+    hub.submit_error = err("bad_params", "msg: 3 is invalid (string)", "mshub run echo --help", 400)
     code, _, stderr = cli("run", "echo", "--msg", "x")
-    assert code == 2 and "geçersiz" in stderr
+    assert code == 2 and "is invalid" in stderr
 
 
 def test_run_ctrl_c_cancels_queued_job(hub, capsys, tmp_path, monkeypatch):
@@ -268,7 +268,7 @@ def test_run_ctrl_c_cancels_queued_job(hub, capsys, tmp_path, monkeypatch):
     )
     assert code == 130
     assert hub.deleted == list(hub.jobs)
-    assert "iptal edildi" in capsys.readouterr().err
+    assert "job cancelled" in capsys.readouterr().err
 
 
 def test_run_ctrl_c_running_job(hub, capsys, tmp_path, monkeypatch):
@@ -286,10 +286,10 @@ def test_run_ctrl_c_running_job(hub, capsys, tmp_path, monkeypatch):
         sleep=interrupt,
     )
     assert code == 130 and hub.deleted == []
-    assert "sürüyor" in capsys.readouterr().err
+    assert "still running" in capsys.readouterr().err
 
 
-# ── yaşam döngüsü ────────────────────────────────────────────────────────────
+# ── lifecycle ────────────────────────────────────────────────────────────────
 
 
 def test_open_builds_then_starts_and_opens_browser(cli, hub):
@@ -312,7 +312,7 @@ def test_open_no_browser_and_model(cli, hub):
 
 
 def test_start_skips_build_when_weights_missing(cli, hub):
-    hub.start_error = err("weights_missing", "ağırlık yok", "hf download facebook/sam3")
+    hub.start_error = err("weights_missing", "weights missing", "hf download facebook/sam3")
     code, _, stderr = cli("start", "sam")
     assert code == 4 and "hf download facebook/sam3" in stderr
     assert ("POST", "/api/entries/sam/build") not in hub.requests
@@ -326,7 +326,7 @@ def test_stop(cli):
 def test_build(cli, hub):
     hub.script = ["queued", "building", "done"]
     code, _, stderr = cli("build", "echo", "--clean")
-    assert code == 0 and "derlendi" in stderr
+    assert code == 0 and "built" in stderr
     hub.script, hub.job_error = (
         ["building", "error"],
         {
@@ -341,7 +341,7 @@ def test_build(cli, hub):
 
 def test_ps(cli, hub):
     code, out, _ = cli("ps")
-    assert code == 0 and "çalışan öğe yok" in out and "VRAM: 0 / 15 GB" in out
+    assert code == 0 and "no running entries" in out and "VRAM: 0 / 15 GB" in out
     hub.ps = {
         "entries": [
             {
@@ -373,22 +373,22 @@ def test_ps(cli, hub):
         "vram_budget_gb": 15,
     }
     code, out, _ = cli("ps")
-    assert "1m 35s" in out and "süresiz" in out and "VRAM: 8 / 15 GB" in out
+    assert "1m 35s" in out and "never" in out and "VRAM: 8 / 15 GB" in out
 
 
 def test_logs(cli):
     code, out, _ = cli("logs", "echo", "--tail", "5")
-    assert code == 0 and out == "son 5 satir\n"
+    assert code == 0 and out == "last 5 lines\n"
     code, out, _ = cli("logs", "echo", "-f")
-    assert code == 0 and out == "bir\niki\n"
+    assert code == 0 and out == "one\ntwo\n"
 
 
-# ── birimler ─────────────────────────────────────────────────────────────────
+# ── units ────────────────────────────────────────────────────────────────────
 
 
 def test_duration():
     assert [duration(s) for s in (None, 0, 45, 60, 95, 3600, 5400)] == [
-        "süresiz",
+        "never",
         "0s",
         "45s",
         "1m",
@@ -399,27 +399,27 @@ def test_duration():
 
 
 def test_extract_rejects_unsafe_paths(tmp_path):
-    for bad in ("../kacis.txt", "/mutlak.txt", "a/../../kacis.txt", "C:/x.txt", "a\\..\\..\\x"):
-        with pytest.raises(CliError, match="güvensiz"):
+    for bad in ("../escape.txt", "/absolute.txt", "a/../../escape.txt", "C:/x.txt", "a\\..\\..\\x"):
+        with pytest.raises(CliError, match="unsafe path"):
             extract(io.BytesIO(make_zip({bad: b"x"})), tmp_path, "echo", "01JTESTABCDEFGH")
     assert list(tmp_path.iterdir()) == []
 
 
 def test_extract_bad_zip(tmp_path):
-    with pytest.raises(CliError, match="zip değil"):
-        extract(io.BytesIO(b"zip degil"), tmp_path, "echo", "01J")
+    with pytest.raises(CliError, match="not a valid zip"):
+        extract(io.BytesIO(b"not a zip"), tmp_path, "echo", "01J")
 
 
 def test_help_keeps_angle_brackets(cli, hub):
-    hub.entries["echo"]["params"][1]["help"] = "Geri dönecek dosya (files/<ad>)"
+    hub.entries["echo"]["params"][1]["help"] = "File to return (files/<name>)"
     code, out, _ = cli("run", "echo", "--help")
-    assert code == 0 and "files/<ad>" in out
+    assert code == 0 and "files/<name>" in out
     code, out, _ = cli("info", "echo")
-    assert "files/<ad>" in out and "echo — test öğesi" in out
+    assert "files/<name>" in out and "echo — test entry" in out
 
 
 class _NulLikeStream(io.TextIOWrapper):
-    """Windows'ta NUL: isatty() True ama kodlama cp1252."""
+    """NUL on Windows: isatty() is True but the encoding is cp1252."""
 
     def isatty(self) -> bool:
         return True
@@ -431,7 +431,7 @@ def test_help_to_non_utf8_tty_does_not_crash(monkeypatch):
     monkeypatch.setattr(sys, "stderr", _NulLikeStream(io.BytesIO(), encoding="cp1252"))
     assert main(["--help"], env={}) == 0
     out.flush()
-    assert "kullanım" in out.buffer.getvalue().decode("utf-8")
+    assert "mshub — model and service hub" in out.buffer.getvalue().decode("utf-8")
 
 
 def test_polling_starts_fast_and_backs_off(hub, tmp_path, monkeypatch, capsys):

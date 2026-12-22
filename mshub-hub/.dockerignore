@@ -1,18 +1,18 @@
-# Build context'e girmemesi gerekenler: VCS, sırlar, çalışma verisi.
-# Ekosistemin yerel derleme/bağımlılık dizinlerini de ekleyin (ör. bağımlılık
-# klasörü, derleme çıktısı, sanal ortam) — imaj kendi içinde kurar.
+# What must stay out of the build context: VCS, secrets, runtime data.
+# Also add the ecosystem's local build/dependency directories (e.g. dependency
+# folder, build output, virtual environment) — the image installs its own.
 .git
 .env
 volumes/
 outputs/
 *.log
 
-# Python yerel ortam ve cache — imaj kendi içinde kurar
+# Local Python environment and caches — the image installs its own
 .venv
 __pycache__
 *.pyc
 .pytest_cache
 .ruff_cache
 
-# Testler imaja girmez
+# Tests do not go into the image
 tests

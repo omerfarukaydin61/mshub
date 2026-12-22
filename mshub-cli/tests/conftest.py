@@ -1,4 +1,4 @@
-"""Taklit hub: httpx2 `MockTransport` işleyicisi. Cevap biçimleri 03 §4'teki gibidir."""
+"""Fake hub: an httpx2 `MockTransport` handler. Response formats follow 03 §4."""
 
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ ECHO = {
     "name": "echo",
     "kind": "model",
     "version": "0.1.0",
-    "title": "echo — test öğesi",
-    "summary": "Parametreleri geri döner.",
-    "description": "Uzun açıklama [köşeli] metin.",
+    "title": "echo — test entry",
+    "summary": "Returns its parameters.",
+    "description": "Long description with [bracketed] text.",
     "tags": ["test"],
     "gpu": False,
     "vram_gb": 0,
@@ -32,14 +32,14 @@ ECHO = {
     "mounts": [],
     "env": {},
     "params": [
-        {"name": "msg", "type": "string", "required": False, "default": None, "help": "Mesaj"},
-        {"name": "file", "type": "file", "required": False, "default": None, "help": "Dosya"},
-        {"name": "sleep", "type": "float", "required": False, "default": 0, "help": "Bekle"},
-        {"name": "fail", "type": "bool", "required": False, "default": False, "help": "Hata"},
+        {"name": "msg", "type": "string", "required": False, "default": None, "help": "Message"},
+        {"name": "file", "type": "file", "required": False, "default": None, "help": "File"},
+        {"name": "sleep", "type": "float", "required": False, "default": 0, "help": "Wait"},
+        {"name": "fail", "type": "bool", "required": False, "default": False, "help": "Error"},
     ],
-    "outputs": [{"path": "result.json", "help": "Parametreler"}],
+    "outputs": [{"path": "result.json", "help": "Parameters"}],
     "ui": None,
-    "examples": [{"cmd": "mshub run echo --msg merhaba", "help": "Yalnız mesaj"}],
+    "examples": [{"cmd": "mshub run echo --msg hello", "help": "Message only"}],
     "state": "built",
     "availability": {"status": "startable", "reason": None},
     "image": "mshub-echo:0.1.0",
@@ -50,12 +50,12 @@ TYPED = {
     **ECHO,
     "name": "typed",
     "title": "typed",
-    "summary": "Bütün parametre tipleri.",
-    "tags": ["deneme"],
+    "summary": "Every parameter type.",
+    "tags": ["demo"],
     "state": "busy",
-    "availability": {"status": "ready", "reason": "iş yapıyor; yeni iş sıraya girer"},
+    "availability": {"status": "ready", "reason": "running a job; new jobs are queued"},
     "params": [
-        {"name": "image", "type": "file", "required": True, "default": None, "help": "Görüntü"},
+        {"name": "image", "type": "file", "required": True, "default": None, "help": "Image"},
         {"name": "count", "type": "int", "required": False, "default": None, "help": ""},
         {"name": "ratio", "type": "float", "required": False, "default": None, "help": ""},
         {
@@ -77,11 +77,11 @@ SAM = {
     **ECHO,
     "name": "sam",
     "title": "SAM",
-    "summary": "Segmentasyon.",
+    "summary": "Segmentation.",
     "gpu": True,
     "vram_gb": 8,
     "state": "absent",
-    "availability": {"status": "blocked", "reason": "ağırlık yok → mshub info sam"},
+    "availability": {"status": "blocked", "reason": "weights missing → mshub info sam"},
     "weights": [
         {"repo": "facebook/sam3", "present": False, "command": "hf download facebook/sam3"}
     ],
@@ -92,10 +92,10 @@ GUI = {
     "name": "gui",
     "kind": "app",
     "title": "GUI",
-    "summary": "Arayüzlü uygulama.",
+    "summary": "App with a UI.",
     "vram_gb": 8,
     "state": "absent",
-    "availability": {"status": "startable", "reason": "ilk çalıştırmada derlenir"},
+    "availability": {"status": "startable", "reason": "built on first run"},
     "params": [],
     "examples": [],
     "ui": {"host_port": 18188, "path": "/"},
@@ -105,8 +105,8 @@ GUI = {
 BROKEN = {
     "name": "broken",
     "state": "invalid",
-    "error": "kind: 'model' ya da 'app' [type=literal]",
-    "availability": {"status": "blocked", "reason": "manifest geçersiz → mshub info broken"},
+    "error": "kind: 'model' or 'app' [type=literal]",
+    "availability": {"status": "blocked", "reason": "invalid manifest → mshub info broken"},
 }
 
 
@@ -150,7 +150,7 @@ class FakeHub:
         self.deleted: list[str] = []
         self.started: list[dict[str, Any]] = []
         self.jobs: dict[str, dict[str, Any]] = {}
-        # sıradaki işin seyri: yoklama başına bir durum; son durum terminal
+        # course of the next job: one state per poll; the last state is terminal
         self.script = ["queued", "running", "done"]
         self.job_error: dict[str, Any] | None = None
         self.result = make_zip({"result.json": b'{"outputs": []}', "files/a.txt": b"A"})
@@ -188,7 +188,7 @@ class FakeHub:
         if parts[:2] == ["api", "catalog"]:
             entry = self.entries.get(parts[2])
             if entry is None:
-                return err("not_found", f"{parts[2]}: katalogda yok", "mshub ls", 404)
+                return err("not_found", f"{parts[2]}: not in the catalog", "mshub ls", 404)
             return httpx2.Response(200, json=entry)
         if path == "/api/ps":
             return httpx2.Response(200, json=self.ps)
@@ -205,7 +205,7 @@ class FakeHub:
                 return httpx2.Response(200, content=self.result)
             if method == "DELETE":
                 if job["state"] in ("running", "building", "starting"):
-                    return err("job_running", "iş çalışıyor")
+                    return err("job_running", "the job is running")
                 self.deleted.append(job["id"])
                 return httpx2.Response(200, json={"deleted": True, "job": None})
             if job["script"]:
@@ -228,8 +228,8 @@ class FakeHub:
                 return httpx2.Response(200, json={"state": "built"})
             if action == "logs":
                 if request.url.params.get("follow") == "true":
-                    return httpx2.Response(200, content=iter([b"bir\n", b"iki\n"]))
-                return httpx2.Response(200, text=f"son {request.url.params['tail']} satir\n")
+                    return httpx2.Response(200, content=iter([b"one\n", b"two\n"]))
+                return httpx2.Response(200, text=f"last {request.url.params['tail']} lines\n")
         return httpx2.Response(404, json={"detail": "Not Found"})
 
     @staticmethod
@@ -264,9 +264,9 @@ def hub() -> FakeHub:
 
 @pytest.fixture
 def cli(hub, capsys, tmp_path, monkeypatch):
-    """`cli("ls")` → (çıkış kodu, stdout, stderr); bulunulan klasör tmp_path."""
+    """`cli("ls")` → (exit code, stdout, stderr); the current folder is tmp_path."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("COLUMNS", "200")  # testler içeriği denetler, satır kırmayı değil
+    monkeypatch.setenv("COLUMNS", "200")  # tests check content, not line wrapping
     opened: list[str] = []
 
     def run(*argv: str, env: dict[str, str] | None = None) -> tuple[int, str, str]:

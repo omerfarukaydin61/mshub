@@ -1,9 +1,9 @@
-"""İşler: öğe başına FIFO kuyruk, worker'a iletme, sonuç zip'ini saklama, saklama süresi.
+"""Jobs: a FIFO queue per entry, forwarding to the worker, storing the result zip, retention.
 
-İş yaşam döngüsü: mshub-docs/02-kavramlar.md (İş). Her iş `<jobs>/<id>/` dizinindedir:
-`job.json` (durum), `inputs/<param>/<dosya>` (yüklenenler), `result.zip` (sonuç).
-Hub veritabanı tutmaz; açılışta `job.json`'lar okunur, yarıda kalan işler `hub_restarted`
-hatasıyla kapanır.
+Job lifecycle: mshub-docs/02-concepts.md (Job). Each job lives in `<jobs>/<id>/`:
+`job.json` (state), `inputs/<param>/<file>` (uploads), `result.zip` (result).
+The hub keeps no database; at startup the `job.json` files are read and unfinished jobs are
+closed with the `hub_restarted` error.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ class Job:
     created_at: float
     message: str = ""
     params: dict[str, Any] = field(default_factory=dict)
-    files: dict[str, str] = field(default_factory=dict)  # parametre → dosya adı
+    files: dict[str, str] = field(default_factory=dict)  # parameter → file name
     keep: str | None = None
     evict: bool = False
     wait: bool = False
@@ -75,7 +75,7 @@ def _error_message(body: bytes) -> str:
             return data["error"]
     except ValueError:
         pass
-    return body.decode("utf-8", errors="replace")[:500] or "boş cevap"
+    return body.decode("utf-8", errors="replace")[:500] or "empty response"
 
 
 class JobManager:
@@ -98,7 +98,7 @@ class JobManager:
         self._tasks: set[asyncio.Task[Any]] = set()
         supervisor.has_pending = self.has_pending
 
-    # ── saklama ──────────────────────────────────────────────────────────────
+    # ── storage ──────────────────────────────────────────────────────────────
 
     def dir(self, job_id: str) -> Path:
         return self.settings.jobs_dir / job_id
@@ -116,11 +116,13 @@ class JobManager:
             try:
                 job = Job(**json.loads(path.read_text(encoding="utf-8")))
             except (OSError, ValueError, TypeError) as exc:
-                log.warning("iş kaydı okunamadı: %s (%s)", path, exc)
+                log.warning("cannot read job record: %s (%s)", path, exc)
                 continue
             if job.state not in TERMINAL:
                 error = HubError(
-                    "hub_restarted", "hub yeniden başladı; iş yarıda kaldı", "işi yeniden gönderin"
+                    "hub_restarted",
+                    "the hub restarted; the job did not finish",
+                    "submit the job again",
                 )
                 job.state, job.message, job.error, job.finished_at = (
                     "error",
@@ -136,8 +138,8 @@ class JobManager:
         if job is None:
             raise HubError(
                 "job_not_found",
-                f"iş yok: {job_id}",
-                "sonuçlar saklama süresinden sonra silinir",
+                f"no such job: {job_id}",
+                "results are deleted after the retention period",
                 404,
             )
         return job
@@ -146,7 +148,7 @@ class JobManager:
         job = self.get(job_id)
         path = self.dir(job_id) / "result.zip"
         if job.state != "done" or not path.is_file():
-            raise HubError("no_result", f"iş {job_id} sonucu yok (durum: {job.state})", "", 404)
+            raise HubError("no_result", f"job {job_id} has no result (state: {job.state})", "", 404)
         return path
 
     def has_pending(self, entry: str) -> bool:
@@ -154,7 +156,7 @@ class JobManager:
             j.entry == entry and j.kind == "run" and j.state == "queued" for j in self.jobs.values()
         )
 
-    # ── gönderme ─────────────────────────────────────────────────────────────
+    # ── submission ───────────────────────────────────────────────────────────
 
     async def submit_run(
         self,
@@ -169,11 +171,11 @@ class JobManager:
         manifest = self.catalog.manifest(entry)
         if manifest.kind != "model":
             raise HubError(
-                "not_a_model", f"{entry} bir uygulama; işi yok", f"mshub open {entry}", 400
+                "not_a_model", f"{entry} is an app; it takes no jobs", f"mshub open {entry}", 400
             )
         names = [param for param, _, _ in uploads]
         if dup := sorted({n for n in names if names.count(n) > 1}):
-            raise HubError("bad_params", f"aynı dosya parametresi birden çok kez: {dup}", "", 400)
+            raise HubError("bad_params", f"file parameter given more than once: {dup}", "", 400)
         params = validate_params(manifest, raw_params, set(names))
         parse_keep(keep)
         job = Job(
@@ -182,7 +184,7 @@ class JobManager:
             kind="run",
             state="queued",
             created_at=self.clock(),
-            message="sırada",
+            message="queued",
             params=params,
             files={param: filename for param, filename, _ in uploads},
             keep=keep,
@@ -202,7 +204,7 @@ class JobManager:
 
     async def submit_build(self, entry: str, *, clean: bool = False) -> Job:
         self.catalog.manifest(entry)
-        job = Job(new_id(), entry, "build", "queued", self.clock(), "sırada", clean=clean)
+        job = Job(new_id(), entry, "build", "queued", self.clock(), "queued", clean=clean)
         self.dir(job.id).mkdir(parents=True, exist_ok=True)
         self.jobs[job.id] = job
         self.save(job)
@@ -210,10 +212,10 @@ class JobManager:
         return job
 
     def delete(self, job_id: str) -> Job | None:
-        """Kuyruktaki işi iptal eder (iş döner); bitmiş işi sonucuyla siler (None döner)."""
+        """Cancels a queued job (returns the job); deletes a finished job and its result (returns None)."""
         job = self.get(job_id)
         if job.state == "queued":
-            self._finish(job, "cancelled", "iptal edildi")
+            self._finish(job, "cancelled", "cancelled")
             return job
         if job.state in TERMINAL:
             shutil.rmtree(self.dir(job_id), ignore_errors=True)
@@ -221,11 +223,11 @@ class JobManager:
             return None
         raise HubError(
             "job_running",
-            f"iş {job_id} çalışıyor ({job.state}); iptal edilemez",
-            "bitmesini bekleyin",
+            f"job {job_id} is running ({job.state}); it cannot be cancelled",
+            "wait for it to finish",
         )
 
-    # ── yürütme ──────────────────────────────────────────────────────────────
+    # ── execution ────────────────────────────────────────────────────────────
 
     def _queue(self, entry: str) -> asyncio.Queue[str]:
         queue = self._queues.get(entry)
@@ -266,14 +268,14 @@ class JobManager:
                 progress=lambda state, message: self._set(job, state, message),
             )
             acquired = True
-            self._set(job, "running", "çıkarım sürüyor")
+            self._set(job, "running", "inference running")
             await self._infer(job, manifest)
-            self._finish(job, "done", "tamam")
+            self._finish(job, "done", "done")
         except HubError as exc:
             self._finish(job, "error", exc.message, exc.to_dict())
         except Exception as exc:
-            log.exception("iş %s beklenmedik hata", job.id)
-            error = HubError("internal", f"hub hatası: {exc}", "docker logs mshub-hub")
+            log.exception("job %s: unexpected error", job.id)
+            error = HubError("internal", f"hub error: {exc}", "docker logs mshub-hub")
             self._finish(job, "error", error.message, error.to_dict())
         finally:
             if acquired:
@@ -284,12 +286,12 @@ class JobManager:
         url = f"http://{container_name(m.name)}:{m.port}/api/infer"
         handles: list[BinaryIO] = []
         try:
-            # `params` dosya adı olmayan bir parça: dosya yüklenmese de istek multipart
-            # gider (httpx2 yalnız `data` ile urlencoded gönderir; 03 §2 multipart ister).
+            # `params` is a part without a file name: the request is multipart even with no file
+            # upload (with only `data`, httpx2 sends urlencoded; 03 §2 requires multipart).
             files: list[tuple[str, tuple[str | None, Any]]] = [
                 ("params", (None, json.dumps(job.params)))
             ]
-            # Eşzamanlı tutamaklar bilerek: httpx2 multipart gövdesi dosyadan parça parça okur.
+            # Synchronous handles on purpose: httpx2 reads the multipart body from the file in chunks.
             for param, filename in job.files.items():
                 handle = open(directory / "inputs" / param / filename, "rb")  # noqa: SIM115, ASYNC230
                 handles.append(handle)
@@ -303,7 +305,7 @@ class JobManager:
                 if response.status_code == 200:
                     part = directory / "result.zip.part"
                     size = 0
-                    with open(part, "wb") as out:  # noqa: ASYNC230 — yerel diske parça yazımı
+                    with open(part, "wb") as out:  # noqa: ASYNC230 — chunked write to local disk
                         async for chunk in response.aiter_bytes():
                             out.write(chunk)
                             size += len(chunk)
@@ -314,10 +316,10 @@ class JobManager:
         except httpx2.TransportError as exc:
             if not await self.sup.check_alive(m.name):
                 raise HubError(
-                    "crashed", f"{m.name} iş sırasında kapandı", f"mshub logs {m.name}"
+                    "crashed", f"{m.name} exited during the job", f"mshub logs {m.name}"
                 ) from exc
             raise HubError(
-                "infer_failed", f"worker'a ulaşılamadı: {exc}", f"mshub logs {m.name}"
+                "infer_failed", f"cannot reach the worker: {exc}", f"mshub logs {m.name}"
             ) from exc
         finally:
             for handle in handles:
@@ -329,25 +331,25 @@ class JobManager:
 
     async def _run_build(self, job: Job) -> None:
         job.started_at = self.clock()
-        self._set(job, "building", "derleme sırası bekleniyor")
+        self._set(job, "building", "waiting for its turn to build")
 
         def on_line(line: str) -> None:
             job.message = line
 
         try:
             await self.sup.build(job.entry, clean=job.clean, on_line=on_line)
-            self._finish(job, "done", "derlendi")
+            self._finish(job, "done", "built")
         except HubError as exc:
             self._finish(job, "error", exc.message, exc.to_dict())
         except Exception as exc:
-            log.exception("derleme işi %s beklenmedik hata", job.id)
-            error = HubError("internal", f"hub hatası: {exc}", "docker logs mshub-hub")
+            log.exception("build job %s: unexpected error", job.id)
+            error = HubError("internal", f"hub error: {exc}", "docker logs mshub-hub")
             self._finish(job, "error", error.message, error.to_dict())
 
-    # ── temizlik ─────────────────────────────────────────────────────────────
+    # ── cleanup ──────────────────────────────────────────────────────────────
 
     def cleanup_once(self) -> None:
-        """Saklama süresi geçmiş bitmiş işleri, sonuçlarıyla birlikte siler."""
+        """Deletes finished jobs past the retention period, along with their results."""
         retention = self.settings.job_retention_s
         if retention is None:
             return

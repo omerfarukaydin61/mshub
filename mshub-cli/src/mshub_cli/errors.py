@@ -1,4 +1,4 @@
-"""CLI hataları ve çıkış kodları — mshub-docs/03-sozlesmeler.md §4 (kod tablosu) ve §5."""
+"""CLI errors and exit codes — mshub-docs/03-contracts.md §4 (code table) and §5."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ EXIT_ADMISSION = 4
 EXIT_FAILED = 5
 EXIT_INTERRUPTED = 130
 
-# Hub hata kodu → çıkış kodu. Tabloda olmayan kodlar istek anındaki hatalardır: 2.
+# Hub error code → exit code. Codes not in the table are request-time errors: 2.
 _EXIT_BY_CODE = {
     "bad_params": EXIT_USAGE,
     "bad_input": EXIT_USAGE,
@@ -26,7 +26,9 @@ _EXIT_BY_CODE = {
     "hub_restarted": EXIT_FAILED,
 }
 
-HUB_START_HINT = "Docker Desktop açık mı? Hub'ı başlatmak için mshub-platform klasöründe: make up"
+HUB_START_HINT = (
+    "Is Docker Desktop running? To start the hub, in the mshub-platform folder: make up"
+)
 
 
 class CliError(Exception):
@@ -43,11 +45,11 @@ def exit_code_for(code: str) -> int:
 
 
 def from_error_object(obj: Any, fallback_exit: int = EXIT_USAGE) -> CliError:
-    """Hub'ın `{"code", "error", "hint"}` nesnesi (HTTP cevabı ya da işin `error` alanı)."""
+    """The hub's `{"code", "error", "hint"}` object (an HTTP response or a job's `error` field)."""
     if isinstance(obj, dict) and isinstance(obj.get("code"), str):
         code = obj["code"]
         exit_code = _EXIT_BY_CODE.get(code, fallback_exit)
         return CliError(str(obj.get("error", code)), str(obj.get("hint") or ""), exit_code, code)
-    if isinstance(obj, dict) and "detail" in obj:  # FastAPI'nin kendi doğrulama hatası
-        return CliError(f"hub isteği reddetti: {obj['detail']}", "", EXIT_USAGE)
-    return CliError(f"hub hatası: {obj}", "", fallback_exit)
+    if isinstance(obj, dict) and "detail" in obj:  # FastAPI's own validation error
+        return CliError(f"the hub rejected the request: {obj['detail']}", "", EXIT_USAGE)
+    return CliError(f"hub error: {obj}", "", fallback_exit)

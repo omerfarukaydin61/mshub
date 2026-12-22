@@ -21,9 +21,9 @@ Kullanıcı istedi ve onayladı (2026-12-22).
 
   | `status` | Renk | Anlamı | Örnek gerekçe |
   |---|---|---|---|
-  | `ready` | yeşil | konteyner açık, istek hemen işlenir | `iş yapıyor; yeni iş sıraya girer` |
-  | `startable` | turuncu | kapalı ama şimdi açılabilir (soğuk başlangıç) | `boştaki sam3 durur`, `ilk çalıştırmada derlenir` |
-  | `blocked` | kırmızı | düz çağrı kabul hatasıyla döner | `ağırlık yok`, `VRAM yok; --evict comfyui'yi durdurur` |
+  | `ready` | yeşil | konteyner açık, istek hemen işlenir | `running a job; new jobs are queued` |
+  | `startable` | turuncu | kapalı ama şimdi açılabilir (soğuk başlangıç) | `stops idle sam3`, `built on first run` |
+  | `blocked` | kırmızı | düz çağrı kabul hatasıyla döner | `weights missing`, `no VRAM; --evict stops comfyui` |
 
 - VRAM kararı hakemin tahliye planından gelir (`--evict` olmadan), yan etkisiz. `--evict`
   ile sığacaksa öğe yine `blocked`'tır, gerekçe bunu söyler: bayrak kullanıcının açık

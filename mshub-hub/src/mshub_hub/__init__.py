@@ -1,4 +1,4 @@
-"""mshub hub: katalog, derleme, yaşam döngüsü, GPU hakemliği, işler."""
+"""mshub hub: catalog, builds, lifecycle, GPU arbitration, jobs."""
 
 from importlib.metadata import version
 

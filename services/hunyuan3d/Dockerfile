@@ -1,17 +1,18 @@
-# services/hunyuan3d — build context: bu dizin. Şekil Hunyuan3D-2.1, doku 2.0 (karar 0010).
-# torch 2.11.0+cu130: sm_120 içerir; ortak 2.16 tabanı değil (torch.jit.script yok, 06).
+# services/hunyuan3d — build context: this directory. Shape Hunyuan3D-2.1, texture 2.0
+# (decision 0010). torch 2.11.0+cu130: includes sm_120; not the shared 2.16 base (it has no
+# torch.jit.script, 06).
 
-# 1) Upstream kod + arka plan silme modeli (git ve curl yalnız bu aşamada).
+# 1) Upstream code + background removal model (git and curl only in this stage).
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim AS upstream
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Paket değiller: sabit commit'lerden yalnız gereken dizinler ve lisanslar alınır.
-# 2.1 → hy3dshape (şekil); 2.0 → hy3dgen.texgen (doku) ve custom_rasterizer'ın kaynağı.
-# texgen'in differentiable_renderer'ı derlenmez: upstream de göreli içe aktarmayla aynı
-# dizindeki saf Python mesh_processor.py'yi kullanır.
+# They are not packages: only the needed directories and licenses are taken from pinned commits.
+# 2.1 → hy3dshape (shape); 2.0 → hy3dgen.texgen (texture) and the source of custom_rasterizer.
+# texgen's differentiable_renderer is not compiled: upstream too uses the pure Python
+# mesh_processor.py in the same directory through a relative import.
 ARG HY3D21_REPO=https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1
 ARG HY3D21_COMMIT=82920d643c0dc2f7bfd7255f45f62d386edfe60c
 ARG HY3D20_REPO=https://github.com/Tencent-Hunyuan/Hunyuan3D-2
@@ -33,15 +34,15 @@ RUN fetch() { \
     && mv /opt/hunyuan/hy3dgen/texgen/custom_rasterizer /src/custom_rasterizer \
     && cp /src/h20/LICENSE /opt/hunyuan/LICENSE-Hunyuan3D-2
 
-# rembg'nin u2net modeli: rembg 2.0.94'ün kendi adresi ve md5'i; çalışırken indirilmez.
+# rembg's u2net model: rembg 2.0.94's own URL and md5; not downloaded at runtime.
 RUN mkdir -p /opt/rembg/models/u2net \
     && curl -fsSL -o /opt/rembg/models/u2net/u2net.onnx \
         https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx \
     && echo "60024c5c889badc19c04ad937298a77b  /opt/rembg/models/u2net/u2net.onnx" | md5sum -c -
 
-# 2) custom_rasterizer (CUDA eklentisi) wheel olarak derlenir. nvcc, torch'un CUDA'sıyla
-# aynı ana sürümde olmalı: torch cu130 (çalışma zamanı 13.0.96) → CUDA 13.0.2.
-# Mimariler: RTX 20 (7.5), A100 (8.0), RTX 30 ve 40 (8.6 kodu 8.9'da da çalışır), RTX 50 (12.0).
+# 2) custom_rasterizer (a CUDA extension) is built as a wheel. nvcc must have the same major
+# version as torch's CUDA: torch cu130 (runtime 13.0.96) → CUDA 13.0.2.
+# Architectures: RTX 20 (7.5), A100 (8.0), RTX 30 and 40 (8.6 code also runs on 8.9), RTX 50 (12.0).
 FROM nvidia/cuda:13.0.2-devel-ubuntu24.04 AS rasterizer
 
 RUN apt-get update \
@@ -63,7 +64,7 @@ RUN cd /src/custom_rasterizer \
     && VIRTUAL_ENV=/opt/ext PATH="/opt/ext/bin:$PATH" \
         uv build -q --wheel --no-build-isolation -p /opt/ext/bin/python -o /wheels .
 
-# 3) Bağımlılıklar (uv.lock) + rasterizer wheel'i.
+# 3) Dependencies (uv.lock) + the rasterizer wheel.
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim AS build
 
 ENV UV_COMPILE_BYTECODE=1 \
@@ -82,24 +83,24 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked
 
-# Wheel kilit dosyasında değil (kaynağı upstream commit'i, derlemesi 2. aşama); bağımlılığı
-# yalnız torch, o da kilitte.
+# The wheel is not in the lock file (its source is the upstream commit, its build is stage 2);
+# its only dependency is torch, which is in the lock.
 COPY --from=rasterizer /wheels /wheels
 RUN uv pip install -q -p /app/.venv/bin/python --no-deps /wheels/*.whl
 
-# 4) Çalışma: aynı Python tabanı, git ve derleyici yok.
+# 4) Runtime: same Python base, no git and no compiler.
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim
 
-# pymeshlab'ın gömülü Qt/OpenGL kütüphanelerinin istediği, slim tabanda olmayan paylaşımlı
-# kütüphaneler (ldd ile bulundu; ekran açılmaz, yalnız yüklenebilmeleri için).
+# Shared libraries that pymeshlab's bundled Qt/OpenGL libraries need and the slim base lacks
+# (found with ldd; no display is opened, they only have to be loadable).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libgl1 libopengl0 libx11-6 libxcb1 libfontconfig1 libfreetype6 \
         libcom-err2 libp11-kit0 libgpg-error0 \
     && rm -rf /var/lib/apt/lists/*
 
-# expandable_segments: şekil↔doku takasında parçalanmayı azaltır; boyamanın ayrılmış tepesi
-# 13,7 → 11,5 GB (Faz 6 ölçümü).
+# expandable_segments: reduces fragmentation in the shape↔texture swap; the reserved peak of
+# painting went from 13.7 to 11.5 GB (Phase 6 measurement).
 ENV PYTHONUNBUFFERED=1 \
     PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     PATH="/app/.venv/bin:$PATH" \
@@ -113,7 +114,7 @@ COPY --from=upstream /opt /opt
 COPY --from=build /app /app
 WORKDIR /app
 
-# Yalnız /tmp'ye yazar; ağırlıklar salt-okur bağlı HF cache'ten: root dışı kullanıcı.
+# Writes only to /tmp; weights come from the read-only mounted HF cache: non-root user.
 RUN useradd --system --uid 999 --no-create-home worker
 USER worker
 

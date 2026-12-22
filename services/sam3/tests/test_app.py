@@ -14,7 +14,7 @@ from mshub_sam3.core import Query, Segmentation, normalized_cxcywh
 
 
 class FakeSegmenter:
-    """İki dikdörtgen örnek döner; skorlar bilerek artan sırada (çıktı azalan olmalı)."""
+    """Returns two rectangular instances; scores ascend on purpose (the output must descend)."""
 
     def __init__(self, count: int = 2, fail: bool = False) -> None:
         self.count, self.fail = count, fail
@@ -40,7 +40,7 @@ def wait_ready(client: TestClient) -> None:
         if client.get("/healthz").status_code == 200:
             return
         time.sleep(0.01)
-    raise AssertionError("model hazır olmadı")
+    raise AssertionError("model did not become ready")
 
 
 @pytest.fixture
@@ -99,7 +99,7 @@ def test_load_error_goes_to_handler():
     done = threading.Event()
 
     def broken():
-        raise RuntimeError("checkpoint görüntü modeline uymuyor")
+        raise RuntimeError("checkpoint does not match the image model")
 
     def handler(exc):
         seen.append(exc)
@@ -108,7 +108,7 @@ def test_load_error_goes_to_handler():
     with TestClient(create_app(broken, on_load_error=handler)) as c:
         assert done.wait(5)
         assert c.get("/healthz").status_code == 503
-    assert "uymuyor" in str(seen[0])
+    assert "does not match" in str(seen[0])
 
 
 def test_text_prompt_zip_layout_and_order(client, fake):
@@ -160,7 +160,7 @@ def test_boxes_are_split_and_clipped(client, fake):
 
 
 def test_exif_orientation_is_applied(client):
-    # Orientation 6: görüntü 90° döndürülerek gösterilir → genişlik/yükseklik yer değiştirir.
+    # Orientation 6: the image is shown rotated by 90° → width and height swap.
     r = infer(client, {"prompt": "car"}, image=jpeg(40, 20, exif_orientation=6))
     result = json.loads(unzip(r.content)["result.json"])
     assert (result["image"]["width"], result["image"]["height"]) == (20, 40)
@@ -169,15 +169,15 @@ def test_exif_orientation_is_applied(client):
 @pytest.mark.parametrize(
     ("params", "needle"),
     [
-        ({}, "istem yok"),
-        ({"prompt": "   "}, "istem yok"),
-        ({"exclude": [1, 1, 5, 5]}, "istem yok"),
-        ({"box": [1, 2, 3, 4, 5]}, "4'ün katı"),
+        ({}, "no prompt"),
+        ({"prompt": "   "}, "no prompt"),
+        ({"exclude": [1, 1, 5, 5]}, "no prompt"),
+        ({"box": [1, 2, 3, 4, 5]}, "multiple of 4"),
         ({"box": [10, 2, 5, 8]}, "x2 > x1"),
-        ({"box": [100, 100, 200, 200]}, "görüntünün (40x20) dışında"),
-        ({"box": ["a", 1, 2, 3]}, "sayı listesi"),
-        ({"prompt": "car", "threshold": 1.5}, "0 ile 1 arasında"),
-        ({"prompt": 3}, "metin olmalı"),
+        ({"box": [100, 100, 200, 200]}, "outside the image (40x20)"),
+        ({"box": ["a", 1, 2, 3]}, "list of numbers"),
+        ({"prompt": "car", "threshold": 1.5}, "between 0 and 1"),
+        ({"prompt": 3}, "must be text"),
     ],
 )
 def test_bad_params_are_400(client, fake, params, needle):
@@ -187,11 +187,11 @@ def test_bad_params_are_400(client, fake, params, needle):
 
 
 def test_bad_requests_are_400(client):
-    assert "eksik" in client.post("/api/infer", data={"params": "{}"}).json()["error"]
+    assert "missing" in client.post("/api/infer", data={"params": "{}"}).json()["error"]
     r = client.post("/api/infer", data={"params": "{x"}, files={"image": ("a.jpg", jpeg())})
     assert r.status_code == 400 and "JSON" in r.json()["error"]
     r = infer(client, {"prompt": "car"}, image=b"not an image", name="a.txt")
-    assert r.status_code == 400 and "görüntü okunamadı" in r.json()["error"]
+    assert r.status_code == 400 and "cannot read image" in r.json()["error"]
     r = client.post("/api/infer", data={"params": json.dumps({"prompt": "car"})})
     assert r.status_code == 400 and "--image" in r.json()["error"]
 

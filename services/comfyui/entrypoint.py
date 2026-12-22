@@ -1,11 +1,12 @@
-"""mshub comfyui entrypoint (kararlar/0008).
+"""mshub comfyui entrypoint (decisions/0008).
 
-1. Bağlı ComfyUI klasörü ve modeller var mı denetler.
-2. `/venv`'i (adlandırılmış volume) `--system-site-packages` ile kurar: torch imajdan gelir.
-3. ComfyUI'nin ve her custom node'un requirements.txt'sinin hash'i değiştiyse pip ile kurar.
-   uv değil pip: uv sistem site-packages'ı kurulu saymaz, torch'u venv'e yeniden indirir.
-   Kısıt dosyası torch / torchvision / torchaudio'yu imajdaki sürüme sabitler.
-4. ComfyUI'yi `0.0.0.0:<port>`'ta başlatır (exec).
+1. Checks that the mounted ComfyUI folder and the models are there.
+2. Creates `/venv` (a named volume) with `--system-site-packages`: torch comes from the image.
+3. Installs with pip if the hash of the requirements.txt of ComfyUI and of every custom node
+   has changed. pip, not uv: uv does not count the system site-packages as installed and would
+   download torch into the venv again. The constraints file pins torch / torchvision /
+   torchaudio to the versions in the image.
+4. Starts ComfyUI on `0.0.0.0:<port>` (exec).
 """
 
 from __future__ import annotations
@@ -31,12 +32,12 @@ def log(message: str) -> None:
 
 
 def fail(message: str) -> None:
-    log(f"HATA: {message}")
+    log(f"ERROR: {message}")
     sys.exit(1)
 
 
 def requirement_files() -> list[Path]:
-    """ComfyUI'nin kendisi + etkin custom node'lar (Manager'ın `.disabled`'ı ve gizliler hariç)."""
+    """ComfyUI itself + enabled custom nodes (without Manager's `.disabled` and hidden ones)."""
     files = [COMFY / "requirements.txt"]
     nodes = COMFY / "custom_nodes"
     for node in sorted(nodes.iterdir(), key=lambda p: p.name):
@@ -60,7 +61,7 @@ def fingerprint(files: list[Path]) -> str:
 def ensure_venv() -> Path:
     python = VENV / "bin" / "python"
     if not python.exists():
-        log("venv oluşturuluyor (/venv, --system-site-packages)")
+        log("creating venv (/venv, --system-site-packages)")
         subprocess.run(
             [sys.executable, "-m", "venv", "--system-site-packages", str(VENV)], check=True
         )
@@ -69,10 +70,10 @@ def ensure_venv() -> Path:
 
 def install(python: Path, files: list[Path], digest: str) -> None:
     if STAMP.is_file() and STAMP.read_text().strip() == digest:
-        log("bağımlılıklar güncel")
+        log("dependencies are up to date")
         return
     names = ", ".join(str(f.relative_to(COMFY)) for f in files)
-    log(f"bağımlılıklar kuruluyor (ilk açılış ya da requirements değişti): {names}")
+    log(f"installing dependencies (first start or requirements changed): {names}")
     started = time.monotonic()
     cmd = [str(python), "-m", "pip", "install", "--disable-pip-version-check",
            "--cache-dir", str(PIP_CACHE), "-c", str(CONSTRAINTS)]
@@ -81,19 +82,19 @@ def install(python: Path, files: list[Path], digest: str) -> None:
     result = subprocess.run(cmd, check=False)
     if result.returncode != 0:
         fail(
-            "pip kurulumu başarısız (yukarıdaki çıktı). Bir custom node imajın torch'uyla "
-            "çakışıyor olabilir; venv'i sıfırlamak için: mshub build comfyui --clean"
+            "pip install failed (output above). A custom node may conflict with the image's "
+            "torch; to reset the venv: mshub build comfyui --clean"
         )
     STAMP.write_text(digest + "\n")
-    log(f"bağımlılıklar kuruldu: {time.monotonic() - started:.0f} sn")
+    log(f"dependencies installed: {time.monotonic() - started:.0f} s")
 
 
 def main() -> None:
-    port = os.environ.get("MSHUB_WORKER_PORT") or fail("MSHUB_WORKER_PORT tanımlı değil")
+    port = os.environ.get("MSHUB_WORKER_PORT") or fail("MSHUB_WORKER_PORT is not set")
     if not (COMFY / "main.py").is_file():
-        fail(f"{COMFY}/main.py yok: MSHUB_MOUNT_COMFYUI_SRC ComfyUI klasörünü göstermeli")
+        fail(f"{COMFY}/main.py missing: MSHUB_MOUNT_COMFYUI_SRC must point to the ComfyUI folder")
     if not MODELS.is_dir():
-        fail(f"{MODELS} yok: MSHUB_MOUNT_COMFYUI_MODELS bağlanmamış")
+        fail(f"{MODELS} missing: MSHUB_MOUNT_COMFYUI_MODELS is not mounted")
 
     python = ensure_venv()
     files = requirement_files()
@@ -101,7 +102,7 @@ def main() -> None:
 
     args = [str(python), "main.py", "--listen", "0.0.0.0", "--port", str(port),
             "--extra-model-paths-config", str(EXTRA_PATHS), "--disable-auto-launch"]
-    log("ComfyUI başlıyor: " + " ".join(args[1:]))
+    log("starting ComfyUI: " + " ".join(args[1:]))
     os.chdir(COMFY)
     os.execv(args[0], args)
 

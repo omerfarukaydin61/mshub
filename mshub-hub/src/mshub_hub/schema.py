@@ -1,4 +1,4 @@
-"""`python -m mshub_hub.schema <çıktı.json>` — manifest JSON Schema'sını yazar (make schema)."""
+"""`python -m mshub_hub.schema <output.json>` — writes the manifest JSON Schema (make schema)."""
 
 import json
 import sys
@@ -9,11 +9,11 @@ from mshub_hub.manifest import Manifest
 
 def main() -> int:
     if len(sys.argv) != 2:
-        print("kullanım: python -m mshub_hub.schema <çıktı.json>", file=sys.stderr)
+        print("usage: python -m mshub_hub.schema <output.json>", file=sys.stderr)
         return 2
     schema = Manifest.model_json_schema()
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
-    schema["title"] = "mshub öğe manifesti (services/<ad>/mshub.yaml)"
+    schema["title"] = "mshub entry manifest (services/<name>/mshub.yaml)"
     text = json.dumps(schema, ensure_ascii=False, indent=2) + "\n"
     Path(sys.argv[1]).write_bytes(text.encode("utf-8"))
     return 0

@@ -29,14 +29,14 @@
 
 | Dizin | Tür | Rol | Nasıl çalışır |
 |---|---|---|---|
-| [`mshub-hub`](../mshub-hub) | servis | Katalog, derleme, yaşam döngüsü, GPU hakemliği, işler, boşta toplama. Docker'la konuşan tek süreç | compose servisi, sürekli açık |
-| [`mshub-cli`](../mshub-cli) | host aracı | `mshub` komutu; hub'ın ince HTTP istemcisi; girdileri yükler, sonuçları indirir, tarayıcıyı açar | host'a `uv tool install` ile kurulur |
-| [`services/echo`](../services/echo) | model öğesi (CPU) | Test öğesi: parametreleri ve dosyaları geri döndürür, istenirse bekler / hata verir. Tüm yaşam döngüsünü GPU ve ağırlık olmadan çalıştırır | hub oluşturur |
-| [`services/sam3`](../services/sam3) | model öğesi (GPU) | SAM 3.1 segmentasyonu | hub oluşturur |
-| [`services/hunyuan3d`](../services/hunyuan3d) | model öğesi (GPU) | görüntü → 3B: şekil Hunyuan3D-2.1, doku Hunyuan3D-2.0 (karar 0010) | hub oluşturur |
-| [`services/sam3d`](../services/sam3d) | model öğesi (GPU) | görüntü + maske → nesnenin 3B'si, SAM 3D Objects (karar 0012; Faz 8, sürüyor) | hub oluşturur |
-| [`services/comfyui`](../services/comfyui) | uygulama öğesi (GPU) | Host'taki mevcut klasörün etrafında ComfyUI çalışma ortamı | hub oluşturur |
-| [`mshub-docs`](.) | belgeler | Bu belge seti | — |
+| [`mshub-hub`](../../mshub-hub) | servis | Katalog, derleme, yaşam döngüsü, GPU hakemliği, işler, boşta toplama. Docker'la konuşan tek süreç | compose servisi, sürekli açık |
+| [`mshub-cli`](../../mshub-cli) | host aracı | `mshub` komutu; hub'ın ince HTTP istemcisi; girdileri yükler, sonuçları indirir, tarayıcıyı açar | host'a `uv tool install` ile kurulur |
+| [`services/echo`](../../services/echo) | model öğesi (CPU) | Test öğesi: parametreleri ve dosyaları geri döndürür, istenirse bekler / hata verir. Tüm yaşam döngüsünü GPU ve ağırlık olmadan çalıştırır | hub oluşturur |
+| [`services/sam3`](../../services/sam3) | model öğesi (GPU) | SAM 3.1 segmentasyonu | hub oluşturur |
+| [`services/hunyuan3d`](../../services/hunyuan3d) | model öğesi (GPU) | görüntü → 3B: şekil Hunyuan3D-2.1, doku Hunyuan3D-2.0 (karar 0010) | hub oluşturur |
+| [`services/sam3d`](../../services/sam3d) | model öğesi (GPU) | görüntü + maske → nesnenin 3B'si, SAM 3D Objects (karar 0012; Faz 8, sürüyor) | hub oluşturur |
+| [`services/comfyui`](../../services/comfyui) | uygulama öğesi (GPU) | Host'taki mevcut klasörün etrafında ComfyUI çalışma ortamı | hub oluşturur |
+| [`mshub-docs`](..) | belgeler | Bu belge seti | — |
 
 ### Neden bu sınırlar
 

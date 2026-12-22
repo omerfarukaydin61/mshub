@@ -1,5 +1,5 @@
-"""Tablolar ve yardım metinleri. Öğe yardımı tek markdown kaynaktan üretilir: `info`,
-`run <ad> --help` ve `docs` aynı parçaları kullanır."""
+"""Tables and help texts. Entry help is generated from a single markdown source: `info`,
+`run <name> --help` and `docs` use the same parts."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from mshub_cli.params import COMMON_FLAGS, usage_flag
 
 def duration(seconds: float | None) -> str:
     if seconds is None:
-        return "süresiz"
+        return "never"
     seconds = int(seconds)
     if seconds < 60:
         return f"{seconds}s"
@@ -33,23 +33,23 @@ def vram(gb: float | None) -> str:
 
 
 def _cell(text: Any) -> str:
-    """Markdown tablo hücresi; `<ad>` gibi metinler HTML etiketi sanılmasın."""
+    """A markdown table cell; keeps text like `<name>` from being taken for an HTML tag."""
     return str(text).replace("|", "\\|").replace("<", "\\<").replace("\n", " ")
 
 
-# ── katalog ──────────────────────────────────────────────────────────────────
+# ── catalog ──────────────────────────────────────────────────────────────────
 
-# Hub'ın `availability.status`'u (kararlar/0011): düz bir `run` / `start` şu an ne yapar.
+# The hub's `availability.status` (decisions/0011): what a plain `run` / `start` does right now.
 AVAILABILITY = {
-    "ready": ("green", "hazır"),
-    "startable": ("orange1", "açılabilir"),
-    "blocked": ("red", "açılamaz"),
+    "ready": ("green", "ready"),
+    "startable": ("orange1", "startable"),
+    "blocked": ("red", "blocked"),
 }
 LEGEND = "  ".join(f"[{color}]●[/] {label}" for color, label in AVAILABILITY.values())
 
 
 def availability_text(entry: dict[str, Any]) -> str:
-    """`açılabilir — boştaki sam3 durur` (düz metin; markdown ve tablo ortak)."""
+    """`startable — stops idle sam3` (plain text; shared by markdown and tables)."""
     a = entry["availability"]
     label = AVAILABILITY[a["status"]][1]
     return f"{label} — {a['reason']}" if a.get("reason") else label
@@ -64,7 +64,7 @@ def _availability_cell(entry: dict[str, Any]) -> str:
 
 def catalog_table(entries: list[dict[str, Any]]) -> Table:
     table = Table(box=None, pad_edge=False, header_style="bold")
-    for column in ("Ad", "Tür", "Durum", "VRAM", "Özet"):
+    for column in ("Name", "Kind", "Status", "VRAM", "Summary"):
         table.add_column(column, overflow="fold")
     for e in entries:
         status = _availability_cell(e)
@@ -78,11 +78,11 @@ def catalog_table(entries: list[dict[str, Any]]) -> Table:
 
 def ps_table(data: dict[str, Any]) -> Table:
     table = Table(box=None, pad_edge=False, header_style="bold")
-    for column in ("Ad", "Tür", "Durum", "Boşta kalan", "VRAM", "Adres"):
+    for column in ("Name", "Kind", "Status", "Idle left", "VRAM", "Address"):
         table.add_column(column, overflow="fold")
     for e in data["entries"]:
         if e["state"] == "ready":
-            left = "süresiz" if e["idle_timeout"] is None else duration(e["idle_left"])
+            left = "never" if e["idle_timeout"] is None else duration(e["idle_left"])
         else:
             left = "—"
         state = e["state"] if not e.get("error") else f"[red]{e['state']}: {escape(e['error'])}[/]"
@@ -95,27 +95,27 @@ def vram_line(data: dict[str, Any]) -> str:
     return f"VRAM: {data['vram_used_gb']:g} / {data['vram_budget_gb']:g} GB"
 
 
-# ── öğe yardımı (markdown) ───────────────────────────────────────────────────
+# ── entry help (markdown) ────────────────────────────────────────────────────
 
 
 def usage(entry: dict[str, Any]) -> str:
     if entry["kind"] == "app":
-        return f"mshub open {entry['name']} [--keep SÜRE] [--evict] [--no-browser]"
+        return f"mshub open {entry['name']} [--keep DURATION] [--evict] [--no-browser]"
     flags = []
     for p in entry.get("params", []):
         flag = usage_flag(p)
         flags.append(flag if p.get("required") else f"[{flag}]")
-    return " ".join([f"mshub run {entry['name']}", *flags, "[--out DİZİN] [--keep SÜRE] …"])
+    return " ".join([f"mshub run {entry['name']}", *flags, "[--out DIR] [--keep DURATION] …"])
 
 
 def params_md(entry: dict[str, Any]) -> list[str]:
     params = entry.get("params", [])
     if not params:
         return []
-    lines = ["| Bayrak | Tür | Varsayılan | Açıklama |", "|---|---|---|---|"]
+    lines = ["| Flag | Type | Default | Description |", "|---|---|---|---|"]
     for p in params:
         if p.get("required"):
-            default = "**zorunlu**"
+            default = "**required**"
         elif p.get("default") is None:
             default = "—"
         else:
@@ -127,7 +127,7 @@ def params_md(entry: dict[str, Any]) -> list[str]:
 
 
 def common_flags_md() -> list[str]:
-    lines = ["| Bayrak | Açıklama |", "|---|---|"]
+    lines = ["| Flag | Description |", "|---|---|"]
     lines += [f"| `{flag}` | {text} |" for flag, text in COMMON_FLAGS]
     return lines
 
@@ -140,19 +140,19 @@ def examples_md(entry: dict[str, Any]) -> list[str]:
 
 
 def entry_md(entry: dict[str, Any], level: int = 1) -> str:
-    """Bir öğenin tam yardımı (`mshub info`, `mshub docs`)."""
+    """The full help of an entry (`mshub info`, `mshub docs`)."""
     h = "#" * level
     if entry.get("state") == "invalid":
-        return f"{h} {entry['name']}\n\n**Geçersiz manifest:** {entry.get('error', '')}\n"
+        return f"{h} {entry['name']}\n\n**Invalid manifest:** {entry.get('error', '')}\n"
     facts = [
-        f"tür: {entry['kind']}",
-        f"sürüm: {entry['version']}",
-        f"durum: {availability_text(entry)}",
+        f"kind: {entry['kind']}",
+        f"version: {entry['version']}",
+        f"status: {availability_text(entry)}",
         f"VRAM: {vram(entry.get('vram_gb'))}",
-        f"boşta süresi: {duration(entry.get('idle_seconds'))}",
+        f"idle timeout: {duration(entry.get('idle_seconds'))}",
     ]
     if entry.get("tags"):
-        facts.append("etiketler: " + ", ".join(entry["tags"]))
+        facts.append("tags: " + ", ".join(entry["tags"]))
     out = [
         f"{h} {entry['name']}",
         "",
@@ -163,57 +163,57 @@ def entry_md(entry: dict[str, Any], level: int = 1) -> str:
     ]
     if entry.get("description"):
         out += [entry["description"].strip(), ""]
-    out += [f"{h}# Kullanım", "", "```", usage(entry), "```", ""]
+    out += [f"{h}# Usage", "", "```", usage(entry), "```", ""]
     if entry.get("ui"):
         ui = entry["ui"]
-        out += [f"Arayüz: http://127.0.0.1:{ui['host_port']}{ui['path']}", ""]
+        out += [f"UI: http://127.0.0.1:{ui['host_port']}{ui['path']}", ""]
     if entry.get("params"):
-        out += [f"{h}# Parametreler", "", *params_md(entry), ""]
+        out += [f"{h}# Parameters", "", *params_md(entry), ""]
     if entry.get("weights"):
-        out += [f"{h}# Ağırlıklar (HF cache)", ""]
+        out += [f"{h}# Weights (HF cache)", ""]
         for w in entry["weights"]:
-            mark = "var" if w["present"] else f"**eksik** — indirmek için: `{w['command']}`"
+            mark = "present" if w["present"] else f"**missing** — to download: `{w['command']}`"
             out.append(f"- `{w['repo']}`: {mark}")
         out.append("")
     if entry.get("outputs"):
-        out += [f"{h}# Çıktılar", ""]
+        out += [f"{h}# Outputs", ""]
         out += [
             f"- `{o['path']}`" + (f": {o['help']}" if o.get("help") else "")
             for o in entry["outputs"]
         ]
         out.append("")
     if entry.get("examples"):
-        out += [f"{h}# Örnekler", "", *examples_md(entry), ""]
+        out += [f"{h}# Examples", "", *examples_md(entry), ""]
     return "\n".join(out)
 
 
 def run_help_md(entry: dict[str, Any]) -> str:
-    """`mshub run <ad> --help`."""
+    """`mshub run <name> --help`."""
     out = [f"# mshub run {entry['name']}", "", entry["summary"], "", "```", usage(entry), "```", ""]
     if entry.get("params"):
-        out += ["## Parametreler", "", *params_md(entry), ""]
-    out += ["## Ortak bayraklar", "", *common_flags_md(), ""]
+        out += ["## Parameters", "", *params_md(entry), ""]
+    out += ["## Common flags", "", *common_flags_md(), ""]
     if entry.get("examples"):
-        out += ["## Örnekler", "", *examples_md(entry), ""]
-    out.append(f"Ayrıntı: `mshub info {entry['name']}`")
+        out += ["## Examples", "", *examples_md(entry), ""]
+    out.append(f"Details: `mshub info {entry['name']}`")
     return "\n".join(out)
 
 
 def docs_md(entries: list[dict[str, Any]], generated: datetime) -> str:
-    """Bütün katalog tek belge (`mshub docs`)."""
+    """The whole catalog as one document (`mshub docs`)."""
     out = [
-        "# mshub kataloğu",
+        "# mshub catalog",
         "",
-        f"`mshub docs` ile üretildi: {generated:%Y-%m-%d %H:%M}. Durumlar üretim anındakidir.",
+        f"Generated by `mshub docs`: {generated:%Y-%m-%d %H:%M}. Statuses are as of that moment.",
         "",
-        "| Ad | Tür | Özet |",
+        "| Name | Kind | Summary |",
         "|---|---|---|",
     ]
     for e in entries:
-        summary = e.get("summary") or f"geçersiz manifest: {e.get('error', '')}"
+        summary = e.get("summary") or f"invalid manifest: {e.get('error', '')}"
         out.append(f"| [{e['name']}](#{e['name']}) | {e.get('kind', '—')} | {_cell(summary)} |")
     out.append("")
     for e in entries:
         out += [f'<a id="{e["name"]}"></a>', "", entry_md(e, level=2), ""]
-    out += ["## Ortak `mshub run` bayrakları", "", *common_flags_md(), ""]
+    out += ["## Common `mshub run` flags", "", *common_flags_md(), ""]
     return "\n".join(out)

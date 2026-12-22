@@ -1,12 +1,13 @@
-"""Hunyuan3D şekil (2.1) ve doku (2.0) üretimi (karar 0010): yalnız konteynerde içe aktarılır.
+"""Hunyuan3D shape (2.1) and texture (2.0) generation (decision 0010): container-only import.
 
-Ağırlıklar salt-okur HF cache'ten (`HF_HUB_OFFLINE=1`). Upstream'in `from_pretrained`'leri
-modeli `~/.cache/hy3dgen`'e kopyalamaya çalışır; onun yerine dosyalar cache'te bulunur.
+Weights come from the read-only HF cache (`HF_HUB_OFFLINE=1`). Upstream's `from_pretrained`
+methods try to copy the model to `~/.cache/hy3dgen`; instead, the files are located in the cache.
 
-- Şekil: DiT checkpoint'i model, VAE ve görüntü kodlayıcısını (DINOv2) birlikte taşır;
-  `from_single_file` ile yüklenir, açılışta GPU'ya.
-- Doku: delight + paint modelleri ilk doku isteğinde RAM'e yüklenir. İstekte şekil modeli
-  RAM'e, doku modelleri GPU'ya geçer; boyamadan sonra tersi (ikisi birlikte 16 GB'a sığmaz).
+- Shape: the DiT checkpoint carries the model, the VAE and the image encoder (DINOv2) together;
+  loaded with `from_single_file`, onto the GPU at startup.
+- Texture: the delight + paint models are loaded into RAM on the first texture request. During
+  a request the shape model moves to RAM and the texture models to the GPU; the reverse after
+  painting (the two do not fit into 16 GB together).
 """
 
 from __future__ import annotations
@@ -40,19 +41,19 @@ log = logging.getLogger("mshub_hunyuan3d")
 
 CHECKPOINT = "model.fp16.ckpt"
 CONFIG = "config.yaml"
-# Yüzey çıkarımında tek seferde işlenen nokta sayısı. Ölçüm (octree 256, 50 adım): gradio'nun
-# 200000'i tepe VRAM'i 13,7 GB'a çıkarıyor; 20000 aynı süre ve aynı mesh ile 8,7 GB.
+# Number of points processed at once during surface extraction. Measured (octree 256, 50 steps):
+# gradio's 200000 raises peak VRAM to 13.7 GB; 20000 gives the same time and mesh at 8.7 GB.
 NUM_CHUNKS = 20_000
 
 DELIGHT = "hunyuan3d-delight-v2-0"
 PAINT = "hunyuan3d-paint-v2-0"
-# Dokudan önce mesh bu üçgen sayısına indirilir (upstream FaceReducer'ın varsayılanı;
-# gradio uygulamaları da öyle yapar): UV açma (xatlas) ve boyama bu boyutu bekler.
+# Before texturing the mesh is reduced to this many triangles (upstream FaceReducer's default;
+# the gradio apps do the same): UV unwrapping (xatlas) and painting expect this size.
 TEXTURE_FACES = 40_000
 
 
 def snapshot_revision(path: str) -> str | None:
-    """`…/snapshots/<commit>/…` yolundan commit'i çıkarır."""
+    """Extracts the commit from a `…/snapshots/<commit>/…` path."""
     parts = Path(path).parts
     if "snapshots" in parts:
         index = parts.index("snapshots")
@@ -62,18 +63,18 @@ def snapshot_revision(path: str) -> str | None:
 
 
 def warmup_image() -> Image.Image:
-    """Saydam zeminde beyaz bir daire: ısınma için arka plansız, basit bir nesne."""
+    """A white circle on transparent ground: a simple object without background for warm-up."""
     image = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     ImageDraw.Draw(image).ellipse((64, 64, 192, 192), fill=(255, 255, 255, 255))
     return image
 
 
 def release_ram() -> None:
-    """Serbest kalan bellek parçalarını işletim sistemine geri verir (glibc `malloc_trim`).
+    """Returns freed memory chunks to the operating system (glibc `malloc_trim`).
 
-    Yüklemedeki fp32 → fp16 dönüşümleri ve takastaki kopyalar boşalan alanı süreçte tutuyor:
-    ölçümde (Faz 6) RSS 12,8 GB → 8,6 GB. Docker VM'inin RAM'i sınırlı; tutulan her GB
-    sayfa önbelleğinden (ağırlık dosyaları) ve takas alanından gidiyor.
+    The fp32 → fp16 conversions during loading and the copies during the swap keep freed space
+    in the process: measured (Phase 6) RSS 12.8 GB → 8.6 GB. The Docker VM's RAM is limited;
+    every GB held comes out of the page cache (weight files) and swap space.
     """
     ctypes.CDLL("libc.so.6").malloc_trim(0)
 
@@ -83,11 +84,11 @@ def ms_since(started: float) -> int:
 
 
 class Multiview(Multiview_Diffusion_Net):
-    """Upstream'in çok görüntülü boyama ağı; pipeline imajdaki sabitli sınıflardan kurulur.
+    """Upstream's multiview painting network, built from the pinned classes in the image.
 
-    Upstream `DiffusionPipeline.from_pretrained(custom_pipeline=…)` kullanır; diffusers 0.43
-    ağırlık klasöründeki `unet/modules.py`'yi `trust_remote_code` olmadan çalıştırmaz. Burada
-    bileşenler tek tek yüklenir: HF cache'ten kod çalışmaz. `__call__` upstream'inki.
+    Upstream uses `DiffusionPipeline.from_pretrained(custom_pipeline=…)`; diffusers 0.43 does not
+    run `unet/modules.py` from the weights folder without `trust_remote_code`. Here the components
+    are loaded one by one: no code runs from the HF cache. `__call__` is upstream's.
     """
 
     def __init__(self, config: Hunyuan3DTexGenConfig) -> None:
@@ -105,7 +106,7 @@ class Multiview(Multiview_Diffusion_Net):
                 path, subfolder="feature_extractor"
             ),
         )
-        # upstream'in `hunyuanpaint` (turbo değil) ayarı
+        # upstream's setting for `hunyuanpaint` (not turbo)
         pipeline.scheduler = EulerAncestralDiscreteScheduler.from_config(
             pipeline.scheduler.config, timestep_spacing="trailing"
         )
@@ -114,7 +115,7 @@ class Multiview(Multiview_Diffusion_Net):
 
 
 class Painter(Hunyuan3DPaintPipeline):
-    """Upstream doku pipeline'ı; modeller `config.device`'ta (RAM) kurulur, `move` ile taşınır."""
+    """Upstream texture pipeline; models are built on `config.device` (RAM), moved with `move`."""
 
     def load_models(self) -> None:
         self.models["delight_model"] = Light_Shadow_Remover(self.config)
@@ -132,10 +133,11 @@ def load_painter(repo: str) -> tuple[Painter, dict[str, Any]]:
     if missing:
         patterns = " ".join(f'--include "{name}/*"' for name in (DELIGHT, PAINT))
         raise RuntimeError(
-            f"doku ağırlıkları cache'te yok ({', '.join(missing)}): hf download {repo} {patterns}"
+            f"texture weights missing from the cache ({', '.join(missing)}): "
+            f"hf download {repo} {patterns}"
         )
     config = Hunyuan3DTexGenConfig(os.path.join(root, DELIGHT), os.path.join(root, PAINT), PAINT)
-    config.device = "cpu"  # şekil modeli GPU'dayken ikisi birlikte sığmaz
+    config.device = "cpu"  # does not fit together with the shape model on the GPU
     info = {"repo": repo, "subfolders": [DELIGHT, PAINT], "revision": snapshot_revision(root)}
     return Painter(config), info
 
@@ -178,8 +180,8 @@ class Hunyuan3DShape:
         mesh = meshes[0]
         if mesh is None or len(mesh.faces) == 0:
             raise RuntimeError(
-                "yüzey çıkarılamadı (boş mesh); farklı bir görüntü, --seed ya da daha fazla "
-                "--steps deneyin"
+                "no surface could be extracted (empty mesh); try a different image, --seed or "
+                "more --steps"
             )
 
         info: dict[str, Any] = {"model": self.model_info}
@@ -207,7 +209,7 @@ class Hunyuan3DShape:
             self.painter, self.texture_info = load_painter(self.texture_repo)
             release_ram()
             timings["texture_load"] = ms_since(started)
-            log.info("doku modelleri RAM'e yüklendi (%.1f sn)", timings["texture_load"] / 1000)
+            log.info("texture models loaded into RAM (%.1f s)", timings["texture_load"] / 1000)
         painter = self.painter
 
         started = time.perf_counter()
@@ -222,10 +224,10 @@ class Hunyuan3DShape:
             release_ram()
             timings["swap_in"] = ms_since(started)
             started = time.perf_counter()
-            mesh = painter(mesh, image=rgba)  # upstream kendi içinde no_grad
+            mesh = painter(mesh, image=rgba)  # upstream uses no_grad internally
             timings["texture"] = ms_since(started)
         finally:
-            # hata da olsa şekil modeli GPU'ya döner: sonraki istek her zaman aynı durumda başlar
+            # the shape model returns to the GPU even on error, so every request starts the same way
             started = time.perf_counter()
             painter.move("cpu")
             torch.cuda.empty_cache()
@@ -243,14 +245,16 @@ def load(repo: str, subfolder: str, texture_repo: str) -> Hunyuan3DShape:
     pipeline = Hunyuan3DDiTFlowMatchingPipeline.from_single_file(
         ckpt_path, config_path, device="cuda", dtype=torch.float16
     )
-    # rembg modeli imajda (U2NET_HOME); bulamazsa indirmeye çalışır ve çevrimdışı düşer.
+    # The rembg model is in the image (U2NET_HOME); if missing, rembg tries to download it and
+    # fails offline.
     session = new_session("u2net")
     model_info = {"repo": repo, "subfolder": subfolder, "revision": snapshot_revision(ckpt_path)}
     shape = Hunyuan3DShape(pipeline, session, model_info, texture_repo)
-    log.info("ağırlıklar yüklendi (%.1f sn); ısınma", time.perf_counter() - started)
+    log.info("weights loaded (%.1f s); warming up", time.perf_counter() - started)
 
-    # Isınma: CUDA çekirdekleri ilk istekte değil açılışta derlensin. 2 adımlık sonuçta yüzey
-    # çıkmaz; hy3dshape bunu yakalayıp stderr'e traceback basar: ısınmada o çıktı yutulur.
+    # Warm-up: CUDA kernels should compile at startup, not on the first request. The 2-step
+    # result has no surface; hy3dshape catches that and prints a traceback to stderr: that output
+    # is swallowed during warm-up.
     with torch.inference_mode(), contextlib.redirect_stderr(io.StringIO()):
         pipeline(
             image=warmup_image(),
@@ -263,7 +267,7 @@ def load(repo: str, subfolder: str, texture_repo: str) -> Hunyuan3DShape:
     torch.cuda.empty_cache()
     release_ram()
     log.info(
-        "model hazır (%.1f sn, VRAM %.1f GB)",
+        "model ready (%.1f s, VRAM %.1f GB)",
         time.perf_counter() - started,
         torch.cuda.memory_allocated() / 1e9,
     )

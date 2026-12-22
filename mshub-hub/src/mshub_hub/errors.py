@@ -1,11 +1,12 @@
-"""Hub hataları — mshub-docs/03-sozlesmeler.md §4.
+"""Hub errors — mshub-docs/03-contracts.md §4.
 
-API'de `{"code", "error", "hint"}` olarak döner; işlerde `error` alanına aynı nesne yazılır.
+The API returns them as `{"code", "error", "hint"}`; for jobs the same object is written to the
+`error` field.
 """
 
 from __future__ import annotations
 
-# Kabul hataları (CLI çıkış kodu 4): kullanıcının ortamı yüzünden başlatılamadı.
+# Admission errors (CLI exit code 4): could not start because of the user's environment.
 ADMISSION_CODES = {"weights_missing", "vram_busy", "mount_missing"}
 
 
@@ -22,4 +23,4 @@ class HubError(Exception):
 
 
 def not_found(name: str) -> HubError:
-    return HubError("not_found", f"'{name}' adında öğe yok", "mshub ls", status=404)
+    return HubError("not_found", f"no entry named '{name}'", "mshub ls", status=404)

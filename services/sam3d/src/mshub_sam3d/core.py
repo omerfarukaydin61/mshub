@@ -1,8 +1,9 @@
-"""İstek doğrulama, görüntü + maske birleştirme ve sonuç zip'i: torch'suz, host'ta test edilir.
+"""Request validation, image + mask merging and the result zip: torch-free, tested on the host.
 
-Model katmanı (`model.py`) bir `Reconstructor`'dır: nesnenin maskesi alfa kanalında olan RGBA
-görüntüyü ve ayarları alır, mesh (GLB), gaussian splat (PLY) ve nesnenin sahnedeki yerini
-döner. Burası ayarları doğrular, maskeyi görüntüye işler ve çıktıları 03 §2'deki zip'e çevirir.
+The model layer (`model.py`) is a `Reconstructor`: it takes the RGBA image, with the object's
+mask in the alpha channel, and the settings; it returns the mesh (GLB), the gaussian splat (PLY)
+and the object's place in the scene. This module validates the settings, writes the mask into the
+image and turns the outputs into the zip of 03 §2.
 """
 
 from __future__ import annotations
@@ -18,12 +19,12 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 STEPS_RANGE = (1, 50)
 SEED_MAX = 2**32 - 1
-MASK_THRESHOLD = 127  # maske gri tonluysa bunun üstü nesne
+MASK_THRESHOLD = 127  # in a greyscale mask, values above this are the object
 MIN_MASK_PIXELS = 64
 
 
 class BadRequest(ValueError):
-    """Kullanıcı girdisi anlamca yanlış: worker 400 döner, mesaj CLI'da basılır."""
+    """User input is semantically wrong: the worker returns 400, the CLI prints the message."""
 
 
 @dataclass(frozen=True)
@@ -34,8 +35,8 @@ class Query:
 
 @dataclass
 class Reconstruction:
-    """`glb`: köşe renkli mesh · `ply`: gaussian splat · `pose`: nesnenin kamera sahnesindeki
-    ölçeği, dönüşü (kuaterniyon) ve konumu."""
+    """`glb`: vertex-coloured mesh · `ply`: gaussian splat · `pose`: scale, rotation (quaternion)
+    and position of the object in the camera scene."""
 
     glb: bytes
     ply: bytes
@@ -53,14 +54,14 @@ class Reconstructor(Protocol):
 def _int(params: dict[str, Any], name: str, default: int, low: int, high: int) -> int:
     value = params.get(name, default)
     if isinstance(value, bool) or not isinstance(value, int):
-        raise BadRequest(f"'{name}' tam sayı olmalı")
+        raise BadRequest(f"'{name}' must be an integer")
     if not low <= value <= high:
-        raise BadRequest(f"'{name}' {low}–{high} aralığında olmalı (verilen: {value})")
+        raise BadRequest(f"'{name}' must be in the range {low}–{high} (given: {value})")
     return value
 
 
 def parse_query(params: dict[str, Any]) -> Query:
-    """Hub tipleri doğruladı; burada aralıklar denetlenir (03 §2)."""
+    """The hub has validated the types; ranges are checked here (03 §2)."""
     return Query(
         steps=_int(params, "steps", 25, *STEPS_RANGE),
         seed=_int(params, "seed", 42, 0, SEED_MAX),
@@ -72,22 +73,22 @@ def _open(data: bytes, what: str) -> Image.Image:
         image = Image.open(io.BytesIO(data))
         image.load()
     except (UnidentifiedImageError, OSError) as exc:
-        raise BadRequest(f"{what} okunamadı: {exc}") from exc
-    # sam3 maskeleri EXIF yönü uygulanmış görüntünün boyutunda: ikisi de aynı yönde açılır.
+        raise BadRequest(f"cannot read {what}: {exc}") from exc
+    # sam3 masks have the size of the EXIF-oriented image: both are opened in that orientation.
     return ImageOps.exif_transpose(image)
 
 
 def load_image(data: bytes) -> Image.Image:
-    """EXIF yönünü uygular; saydamlık varsa korur (RGBA), yoksa RGB."""
-    image = _open(data, "görüntü")
+    """Applies the EXIF orientation; keeps transparency if present (RGBA), otherwise RGB."""
+    image = _open(data, "image")
     if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
         return image.convert("RGBA")
     return image.convert("RGB")
 
 
 def load_mask(data: bytes) -> np.ndarray:
-    """Beyaz (ya da opak) = nesne. Alfa kanallı maskede alfa, yoksa parlaklık okunur."""
-    mask = _open(data, "maske")
+    """White (or opaque) = object. Reads alpha if the mask has it, otherwise luminance."""
+    mask = _open(data, "mask")
     if mask.mode in ("RGBA", "LA"):
         values = np.asarray(mask.getchannel("A"))
     else:
@@ -96,25 +97,25 @@ def load_mask(data: bytes) -> np.ndarray:
 
 
 def merge(image: Image.Image, mask: np.ndarray | None) -> tuple[Image.Image, str]:
-    """Modele giden RGBA: maske alfa kanalına yazılır. Maske yoksa görüntünün kendi alfası.
+    """RGBA passed to the model: the mask goes into alpha; without one, the image's own alpha.
 
-    Döner: (RGBA görüntü, maskenin kaynağı: "mask" | "alpha").
+    Returns: (RGBA image, source of the mask: "mask" | "alpha").
     """
     if mask is not None:
         if mask.shape != (image.height, image.width):
             raise BadRequest(
-                f"maske boyutu ({mask.shape[1]}x{mask.shape[0]}) görüntüyle "
-                f"({image.width}x{image.height}) aynı olmalı"
+                f"mask size ({mask.shape[1]}x{mask.shape[0]}) must equal the image size "
+                f"({image.width}x{image.height})"
             )
         alpha, source = mask, "mask"
     elif image.mode == "RGBA":
         alpha, source = np.asarray(image.getchannel("A")) > MASK_THRESHOLD, "alpha"
         if alpha.all():
-            raise BadRequest("maske yok: --mask verin ya da arka planı saydam bir görüntü kullanın")
+            raise BadRequest("no mask: give --mask or use an image with a transparent background")
     else:
-        raise BadRequest("maske yok: --mask verin ya da arka planı saydam bir görüntü kullanın")
+        raise BadRequest("no mask: give --mask or use an image with a transparent background")
     if alpha.sum() < MIN_MASK_PIXELS:
-        raise BadRequest("maske boş ya da çok küçük: nesne en az birkaç yüz piksel olmalı")
+        raise BadRequest("mask empty or too small: the object needs at least a few hundred pixels")
     rgba = np.dstack([np.asarray(image.convert("RGB")), alpha.astype(np.uint8) * 255])
     return Image.fromarray(rgba, mode="RGBA"), source
 
@@ -135,7 +136,7 @@ def build_zip(
     query: Query,
     result: Reconstruction,
 ) -> bytes:
-    """result.json + mesh.glb + splat.ply + input.png (modele giden, maskesi alfada girdi)."""
+    """result.json + mesh.glb + splat.ply + input.png (model input, mask in alpha)."""
     body = {
         "outputs": OUTPUTS,
         "image": {"filename": filename, "width": rgba.width, "height": rgba.height},

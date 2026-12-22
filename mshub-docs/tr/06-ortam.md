@@ -82,7 +82,7 @@ Spike B; konteyner içinden docker SDK `Mount(type="bind")` + GPU device request
 
 ## ComfyUI klasörü
 
-- ComfyUI kullanılmayacaksa üç `MSHUB_MOUNT_COMFYUI_*` boş bırakılır: `comfyui` "açılamaz"
+- ComfyUI kullanılmayacaksa üç `MSHUB_MOUNT_COMFYUI_*` boş bırakılır: `comfyui` `blocked`
   görünür, diğer öğeler çalışır. Kullanılacaksa üçü de doldurulur.
 - `MSHUB_MOUNT_COMFYUI_SRC`, `comfyanonymous/ComfyUI`'nin bir git klonudur. İçinde bir
   Windows `.venv`'i varsa mshub onu kullanmaz.

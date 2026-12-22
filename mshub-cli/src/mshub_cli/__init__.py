@@ -1,4 +1,4 @@
-"""mshub komutu: hub'ın ince HTTP istemcisi — mshub-docs/03-sozlesmeler.md §5."""
+"""The mshub command: a thin HTTP client for the hub — mshub-docs/03-contracts.md §5."""
 
 from importlib.metadata import version
 

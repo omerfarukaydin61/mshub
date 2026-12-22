@@ -1,13 +1,15 @@
-"""Yaşam döngüsü, GPU hakemi ve boşta toplayıcı.
+"""Lifecycle, GPU arbiter and idle reaper.
 
-Öğe durumları: mshub-docs/02-kavramlar.md (Öğe). VRAM kuralları: kararlar/0006.
+Entry states: mshub-docs/02-concepts.md (Entry). VRAM rules: decisions/0006.
 
-Eşzamanlılık:
-- öğe başına bir kilit: derleme, başlatma ve durdurma aynı öğede sırayla olur;
-- tek bir kabul kilidi: VRAM kararı ve tahliyeler; yer ayrılınca öğe hemen `starting`
-  olarak deftere girer, böylece aynı anda başlayan iki öğe bütçeyi birlikte aşamaz;
-- tahliye kurbanın kilidini almaz: yalnız `ready` öğeyi seçer ve araya `await` girmeden
-  onu `stopping` yapar; iş başlatan taraf da `ready → busy` geçişini aynı şekilde yapar.
+Concurrency:
+- one lock per entry: build, start and stop run one after another on the same entry;
+- a single admission lock: the VRAM decision and evictions; once room is reserved the entry goes
+  into the ledger as `starting` right away, so two entries starting at the same time cannot
+  exceed the budget together;
+- eviction does not take the victim's lock: it picks only a `ready` entry and makes it
+  `stopping` with no `await` in between; whoever starts a job makes the `ready → busy`
+  transition the same way.
 """
 
 from __future__ import annotations
@@ -39,13 +41,13 @@ from mshub_hub.docker_backend import (
 from mshub_hub.errors import HubError
 from mshub_hub.manifest import Manifest, duration_seconds
 
-# VRAM tutan durumlar (defterde sayılır).
+# States that hold VRAM (counted in the ledger).
 ACTIVE = ("starting", "ready", "busy", "stopping")
 LOG_TAIL = 50
 
 log = logging.getLogger(__name__)
 
-Progress = Callable[[str, str], None]  # (iş durumu, mesaj)
+Progress = Callable[[str, str], None]  # (job state, message)
 
 
 def _noop(state: str, message: str) -> None:
@@ -65,13 +67,13 @@ def iso(ts: float | None) -> str | None:
 
 
 def parse_keep(keep: str | None) -> int | None:
-    """`--keep` süresi → saniye (`never` → None); hatalıysa 400."""
+    """`--keep` duration → seconds (`never` → None); 400 if invalid."""
     if keep is None:
         return None
     try:
         return duration_seconds(keep)
     except ValueError as exc:
-        raise HubError("bad_params", f"keep: {exc}", "ör. --keep 30m", status=400) from exc
+        raise HubError("bad_params", f"keep: {exc}", "e.g. --keep 30m", status=400) from exc
 
 
 def _parse_iso(value: str | None) -> float | None:
@@ -83,7 +85,7 @@ def _parse_iso(value: str | None) -> float | None:
 
 @dataclass
 class Runtime:
-    """Konteyneri olan (ya da son denemesi hatayla biten) bir öğenin bellekteki durumu."""
+    """In-memory state of an entry that has a container (or whose last attempt failed)."""
 
     name: str
     kind: str
@@ -117,20 +119,20 @@ class Supervisor:
         self.poll_s = poll_s
         self.vram_wait_s = vram_wait_s
         self.runtime: dict[str, Runtime] = {}
-        # İşler katmanı bağlar: kuyrukta işi olan öğe boşta sayılmaz.
+        # Set by the jobs layer: an entry with queued jobs does not count as idle.
         self.has_pending: Callable[[str], bool] = lambda name: False
         self._locks: dict[str, asyncio.Lock] = {}
         self._admission = asyncio.Lock()
         self._tasks: set[asyncio.Task[Any]] = set()
 
-    # ── durum ────────────────────────────────────────────────────────────────
+    # ── state ────────────────────────────────────────────────────────────────
 
     def _lock(self, name: str) -> asyncio.Lock:
         return self._locks.setdefault(name, asyncio.Lock())
 
     def state_of(self, name: str, manifest: Manifest | None, built: bool) -> str:
-        """`built`: öğenin imajı var mı. Tek öğe için `backend.image_exists` (~20 ms),
-        bütün katalog için tek `backend.images` çağrısı (~300 ms, Docker Desktop) kullanılır."""
+        """`built`: whether the entry's image exists. A single entry uses `backend.image_exists`
+        (~20 ms), the whole catalog one `backend.images` call (~300 ms, Docker Desktop)."""
         if manifest is None:
             return "invalid"
         rt = self.runtime.get(name)
@@ -142,42 +144,42 @@ class Supervisor:
         return sum(rt.vram_gb for rt in self.runtime.values() if rt.state in ACTIVE)
 
     def availability(self, m: Manifest, built: bool) -> dict[str, str | None]:
-        """Düz bir `run` / `start` şu an ne yapar (kararlar/0011): `ready` hemen işler,
-        `startable` soğuk başlatır, `blocked` kabul hatasıyla döner. Yan etkisizdir."""
+        """What a plain `run` / `start` does right now (decisions/0011): `ready` runs at once,
+        `startable` cold-starts, `blocked` returns an admission error. No side effects."""
         rt = self.runtime.get(m.name)
         state = rt.state if rt is not None else None
         if state == "busy":
-            return _availability("ready", "iş yapıyor; yeni iş sıraya girer")
+            return _availability("ready", "running a job; new jobs are queued")
         if state == "ready":
             return _availability("ready", None)
         if state == "error":
-            return _availability("blocked", f"son açılış başarısız → mshub logs {m.name}")
+            return _availability("blocked", f"last start failed → mshub logs {m.name}")
         if state == "starting":
-            return _availability("startable", "açılıyor")
+            return _availability("startable", "starting")
         try:
             self._check_weights(m)
             self._resolve_mounts(m)
         except HubError as exc:
             reason = {
-                "weights_missing": f"ağırlık yok → mshub info {m.name}",
-                "mount_missing": "host yolu tanımlı değil (.env)",
+                "weights_missing": f"weights missing → mshub info {m.name}",
+                "mount_missing": "host path not set (.env)",
             }[exc.code]
             return _availability("blocked", reason)
         try:
             victims = self._plan(m, evict=False)
         except HubError:
             return _availability("blocked", self._vram_reason(m))
-        notes = ["duruyor"] if state == "stopping" else []
+        notes = ["stopping"] if state == "stopping" else []
         if victims:
-            notes.append(f"boştaki {', '.join(victims)} durur")
+            notes.append(f"stops idle {', '.join(victims)}")
         if not built:
-            notes.append("ilk çalıştırmada derlenir")
+            notes.append("built on first run")
         return _availability("startable", "; ".join(notes) or None)
 
     def _vram_reason(self, m: Manifest) -> str:
         budget = self.settings.vram_budget_gb
         if m.vram_gb > budget:
-            return f"VRAM bütçeden büyük ({m.vram_gb:g} > {budget:g} GB)"
+            return f"needs more VRAM than the budget ({m.vram_gb:g} > {budget:g} GB)"
         try:
             victims = self._plan(m, evict=True)
         except HubError:
@@ -186,9 +188,9 @@ class Supervisor:
                 for rt in self.runtime.values()
                 if rt.state in ACTIVE and rt.vram_gb > 0 and rt.name != m.name
             ]
-            return f"VRAM yok; tutan: {', '.join(holders)}"
+            return f"no VRAM; held by: {', '.join(holders)}"
         apps = [name for name in victims if self.runtime[name].kind == "app"]
-        return f"VRAM yok; --evict {', '.join(apps)} uygulamasını durdurur"
+        return f"no VRAM; --evict stops {', '.join(apps)}"
 
     def ps(self) -> dict[str, Any]:
         now = self.clock()
@@ -225,7 +227,7 @@ class Supervisor:
         return self._saved_logs(name, tail)
 
     async def follow_logs(self, name: str, tail: int) -> Iterator[bytes]:
-        """Canlı log akışı; konteyner yoksa saklanan son satırlar tek parça olarak."""
+        """Live log stream; if there is no container, the saved last lines as one chunk."""
         self.catalog.get(name)
         stream = await asyncio.to_thread(self.backend.follow_logs, container_name(name), tail)
         if stream is not None:
@@ -236,9 +238,9 @@ class Supervisor:
         rt = self.runtime.get(name)
         if rt is not None and rt.log_tail:
             return "\n".join(rt.log_tail.splitlines()[-tail:]) + "\n"
-        raise HubError("not_running", f"{name} çalışmıyor; log yok", f"mshub start {name}", 404)
+        raise HubError("not_running", f"{name} is not running; no logs", f"mshub start {name}", 404)
 
-    # ── derleme ──────────────────────────────────────────────────────────────
+    # ── build ────────────────────────────────────────────────────────────────
 
     async def build(
         self, name: str, *, clean: bool = False, on_line: Callable[[str], None] = lambda _: None
@@ -250,7 +252,7 @@ class Supervisor:
                 rt = self.runtime.get(name)
                 if rt is not None and rt.state == "busy":
                     raise HubError(
-                        "entry_busy", f"{name} üzerinde iş çalışıyor", "iş bitince yeniden deneyin"
+                        "entry_busy", f"{name} is running a job", "try again when the job finishes"
                     )
                 if rt is not None:
                     rt.state = "stopping"
@@ -259,27 +261,27 @@ class Supervisor:
                     if mount.volume and await asyncio.to_thread(
                         self.backend.remove_volume, mount.volume
                     ):
-                        log.info("volume silindi: %s", mount.volume)
+                        log.info("volume deleted: %s", mount.volume)
             await self._build_locked(manifest, on_line)
 
     async def _build_locked(self, m: Manifest, on_line: Callable[[str], None]) -> None:
         context = self.catalog.get(m.name).context
-        log.info("derleniyor: %s (%s)", m.image, context)
+        log.info("building: %s (%s)", m.image, context)
         try:
             await asyncio.to_thread(self.backend.build, context, m.image, m.name, on_line)
         except BuildError as exc:
             raise HubError(
-                "build_failed", f"{m.image} derlenemedi:\n{exc}", f"mshub build {m.name}"
+                "build_failed", f"{m.image} failed to build:\n{exc}", f"mshub build {m.name}"
             ) from exc
         try:
             await asyncio.to_thread(self.backend.remove_other_images, m.name, m.image)
-        except Exception:  # temizlik başarısızlığı derlemeyi bozmaz
-            log.exception("eski imajlar temizlenemedi: %s", m.name)
+        except Exception:  # a failed cleanup does not fail the build
+            log.exception("could not clean up old images: %s", m.name)
 
-    # ── başlatma ─────────────────────────────────────────────────────────────
+    # ── start ────────────────────────────────────────────────────────────────
 
     async def _settle(self, name: str) -> None:
-        """Başka bir yolun (sahiplenme, tahliye) sürdürdüğü geçişin bitmesini bekler."""
+        """Waits for a transition driven by another path (adoption, eviction) to finish."""
         while (rt := self.runtime.get(name)) is not None and rt.state in ("starting", "stopping"):
             await asyncio.sleep(self.poll_s)
 
@@ -292,7 +294,7 @@ class Supervisor:
         wait: bool = False,
         progress: Progress = _noop,
     ) -> Runtime:
-        """Öğe `ready` (ya da `busy`) olana kadar derler, yer açar, başlatır ve bekler."""
+        """Builds, makes room, starts and waits until the entry is `ready` (or `busy`)."""
         manifest = self.catalog.manifest(name)
         keep_s = parse_keep(keep)
         async with self._lock(name):
@@ -302,17 +304,17 @@ class Supervisor:
                 if keep is not None:
                     rt.idle_s = keep_s
                 return rt
-            if rt is not None:  # önceki denemeden kalan `error` kaydı
+            if rt is not None:  # `error` record left by the previous attempt
                 self.runtime.pop(name)
             self._check_weights(manifest)
             mounts = self._resolve_mounts(manifest)
             if not await asyncio.to_thread(self.backend.image_exists, manifest.image):
-                progress("building", f"{manifest.image} derleniyor")
+                progress("building", f"building {manifest.image}")
                 await self._build_locked(manifest, lambda line: progress("building", line))
-            progress("starting", "VRAM ayrılıyor" if manifest.gpu else "başlatılıyor")
+            progress("starting", "reserving VRAM" if manifest.gpu else "starting")
             idle_s = keep_s if keep is not None else manifest.idle_seconds
             rt = await self._admit(manifest, idle_s, evict, wait, progress)
-            progress("starting", f"{container_name(name)} başlatıldı, sağlık bekleniyor")
+            progress("starting", f"{container_name(name)} started, waiting for health")
             try:
                 await asyncio.to_thread(self.backend.remove_container, container_name(name))
                 await asyncio.to_thread(self.backend.run, self._spec(manifest, rt, mounts))
@@ -322,13 +324,13 @@ class Supervisor:
                 raise
             except Exception as exc:
                 error = HubError(
-                    "start_failed", f"{name} başlatılamadı: {exc}", f"mshub logs {name}"
+                    "start_failed", f"{name} could not be started: {exc}", f"mshub logs {name}"
                 )
                 await self._fail(name, rt, error)
                 raise error from exc
             rt.state = "ready"
             rt.last_used = self.clock()
-            log.info("hazır: %s", name)
+            log.info("ready: %s", name)
             return rt
 
     async def acquire(
@@ -340,7 +342,7 @@ class Supervisor:
         wait: bool = False,
         progress: Progress = _noop,
     ) -> Runtime:
-        """İş için öğeyi `busy` yapar; aradaki bir tahliye kapattıysa yeniden başlatır."""
+        """Makes the entry `busy` for a job; restarts it if an eviction stopped it in between."""
         while True:
             rt = await self.ensure_running(
                 name, keep=keep, evict=evict, wait=wait, progress=progress
@@ -361,7 +363,7 @@ class Supervisor:
         if missing:
             raise HubError(
                 "weights_missing",
-                f"{m.name} ağırlıkları HF cache'te yok: {', '.join(w.weight.repo for w in missing)}",
+                f"{m.name} weights not in the HF cache: {', '.join(w.weight.repo for w in missing)}",
                 "\n".join(w.weight.download_command for w in missing),
             )
 
@@ -382,8 +384,8 @@ class Supervisor:
         if missing:
             raise HubError(
                 "mount_missing",
-                f"{m.name} için host yolu tanımlı değil: {', '.join(missing)}",
-                ".env'e ekleyip docker-compose.yml'de hub'a geçirin, sonra: make up",
+                f"host path not set for {m.name}: {', '.join(missing)}",
+                "add it to .env and pass it to the hub in docker-compose.yml, then: make up",
             )
         return mounts
 
@@ -424,31 +426,33 @@ class Supervisor:
             status = await asyncio.to_thread(self.backend.status, name)
             if status != "running":
                 raise HubError(
-                    "crashed", f"{name} açılırken kapandı (durum: {status})", f"mshub logs {m.name}"
+                    "crashed",
+                    f"{name} exited during startup (status: {status})",
+                    f"mshub logs {m.name}",
                 )
             if time.monotonic() >= deadline:
                 raise HubError(
                     "start_timeout",
-                    f"{name} {m.startup_timeout} içinde sağlıklı olmadı",
+                    f"{name} did not become healthy within {m.startup_timeout}",
                     f"mshub logs {m.name}",
                 )
             await asyncio.sleep(self.poll_s)
 
     async def _fail(self, name: str, rt: Runtime, exc: HubError) -> None:
-        """Konteynerin son loglarını saklar, onu kaldırır; öğe `error`'da kalır (VRAM tutmaz)."""
-        log.warning("hata: %s — %s", name, exc.message)
+        """Saves the container's last logs and removes it; the entry stays in `error` (holds no VRAM)."""
+        log.warning("error: %s — %s", name, exc.message)
         cname = container_name(name)
         try:
             rt.log_tail = await asyncio.to_thread(self.backend.logs, cname, LOG_TAIL)
             await asyncio.to_thread(self.backend.remove_container, cname)
         except Exception:
-            log.exception("hatalı konteyner temizlenemedi: %s", cname)
+            log.exception("could not clean up the failed container: %s", cname)
         rt.state = "error"
         rt.error = exc.message
         self.runtime[name] = rt
 
     async def check_alive(self, name: str) -> bool:
-        """Konteyner çalışıyor mu; değilse öğeyi `crashed` hatasıyla `error`'a düşürür."""
+        """Whether the container is running; if not, moves the entry to `error` with `crashed`."""
         cname = container_name(name)
         status = await asyncio.to_thread(self.backend.status, cname)
         if status == "running":
@@ -458,11 +462,11 @@ class Supervisor:
             await self._fail(
                 name,
                 rt,
-                HubError("crashed", f"{cname} kapandı (durum: {status})", f"mshub logs {name}"),
+                HubError("crashed", f"{cname} exited (status: {status})", f"mshub logs {name}"),
             )
         return False
 
-    # ── GPU hakemi ───────────────────────────────────────────────────────────
+    # ── GPU arbiter ──────────────────────────────────────────────────────────
 
     async def _admit(
         self, m: Manifest, idle_s: int | None, evict: bool, wait: bool, progress: Progress
@@ -476,11 +480,11 @@ class Supervisor:
                         raise
                     waiting = exc.message
                 else:
-                    for victim in victims:  # araya await girmeden: busy'ye geçemezler
+                    for victim in victims:  # no await in between: they cannot become busy
                         self.runtime[victim].state = "stopping"
                     for victim in victims:
-                        log.info("tahliye: %s (%s için)", victim, m.name)
-                        progress("starting", f"VRAM için {victim} durduruluyor")
+                        log.info("evicting: %s (for %s)", victim, m.name)
+                        progress("starting", f"stopping {victim} to free VRAM")
                         await self._remove(victim)
                     now = self.clock()
                     rt = Runtime(
@@ -488,19 +492,19 @@ class Supervisor:
                     )
                     self.runtime[m.name] = rt
                     return rt
-            progress("starting", f"VRAM bekleniyor — {waiting}")
+            progress("starting", f"waiting for VRAM — {waiting}")
             await asyncio.sleep(self.vram_wait_s)
 
     def _plan(self, m: Manifest, evict: bool) -> list[str]:
-        """Sığmak için durdurulacak öğeler (LRU, yalnız `ready`); sığmıyorsa `vram_busy`."""
+        """Entries to stop to make it fit (LRU, only `ready`); `vram_busy` if it cannot fit."""
         if not m.gpu:
             return []
         budget = self.settings.vram_budget_gb
         if m.vram_gb > budget:
             raise HubError(
                 "vram_busy",
-                f"{m.name} {m.vram_gb:g} GB istiyor; bütçe yalnız {budget:g} GB",
-                "MSHUB_VRAM_BUDGET_GB (.env) ya da manifestteki vram_gb",
+                f"{m.name} needs {m.vram_gb:g} GB; the budget is only {budget:g} GB",
+                "MSHUB_VRAM_BUDGET_GB (.env) or vram_gb in the manifest",
             )
         holders = [
             rt
@@ -523,12 +527,11 @@ class Supervisor:
         held = ", ".join(f"{rt.name} {rt.vram_gb:g} GB ({rt.state})" for rt in holders)
         raise HubError(
             "vram_busy",
-            f"{m.name} için {m.vram_gb:g} GB VRAM yok (bütçe {budget:g} GB; tutanlar: {held})",
-            "--evict boştaki uygulamaları da durdurur; --wait yer açılmasını bekler; "
-            "ya da: mshub stop <ad>",
+            f"{m.name} needs {m.vram_gb:g} GB of VRAM (budget {budget:g} GB; held by: {held})",
+            "--evict also stops idle apps; --wait waits until there is room; or: mshub stop <name>",
         )
 
-    # ── durdurma, toplama, sahiplenme ────────────────────────────────────────
+    # ── stopping, reaping, adoption ──────────────────────────────────────────
 
     async def _remove(self, name: str) -> None:
         try:
@@ -536,7 +539,7 @@ class Supervisor:
         finally:
             self.runtime.pop(name, None)
 
-    async def stop(self, name: str, reason: str = "istek") -> None:
+    async def stop(self, name: str, reason: str = "request") -> None:
         self.catalog.get(name)
         async with self._lock(name):
             await self._settle(name)
@@ -545,14 +548,14 @@ class Supervisor:
                 return
             if rt.state == "busy":
                 raise HubError(
-                    "entry_busy", f"{name} üzerinde iş çalışıyor", "iş bitince yeniden deneyin"
+                    "entry_busy", f"{name} is running a job", "try again when the job finishes"
                 )
-            log.info("durduruluyor: %s (%s)", name, reason)
+            log.info("stopping: %s (%s)", name, reason)
             rt.state = "stopping"
             await self._remove(name)
 
     async def reap_once(self) -> None:
-        """Boşta süresi dolan `ready` öğeleri durdurur; kendiliğinden kapananları yakalar."""
+        """Stops `ready` entries whose idle timeout has expired; catches ones that exited by themselves."""
         now = self.clock()
         containers = {c.name: c for c in await asyncio.to_thread(self.backend.managed)}
         for name, rt in list(self.runtime.items()):
@@ -568,19 +571,19 @@ class Supervisor:
                 and not self.has_pending(name)
             ):
                 try:
-                    await self.stop(name, reason="boşta süresi doldu")
+                    await self.stop(name, reason="idle timeout expired")
                 except HubError:
                     pass
 
     async def adopt(self) -> None:
-        """Açılışta etiketli konteynerleri sahiplenir (01-mimari: Hub yeniden başlarsa)."""
+        """Adopts labelled containers at startup (01-architecture: If the hub restarts)."""
         entries = self.catalog.refresh()
         now = self.clock()
         for info in await asyncio.to_thread(self.backend.managed):
             name = info.labels.get(LABEL_ENTRY, "")
             entry = entries.get(name)
             if entry is None or entry.manifest is None or info.name != container_name(name):
-                log.warning("sahiplenilmedi: %s (katalogda geçerli öğesi yok)", info.name)
+                log.warning("not adopted: %s (no valid entry in the catalog)", info.name)
                 continue
             m = entry.manifest
             idle_label = info.labels.get(LABEL_IDLE, "")
@@ -601,7 +604,7 @@ class Supervisor:
                 await self._fail(
                     name,
                     rt,
-                    HubError("crashed", f"{info.name} kapalı bulundu", f"mshub logs {name}"),
+                    HubError("crashed", f"{info.name} was found stopped", f"mshub logs {name}"),
                 )
                 continue
             self._spawn(self._adopt_health(m, rt))
@@ -614,7 +617,7 @@ class Supervisor:
             return
         rt.state = "ready"
         rt.last_used = self.clock()
-        log.info("sahiplenildi: %s", m.name)
+        log.info("adopted: %s", m.name)
 
     def _spawn(self, coro: Coroutine[Any, Any, None]) -> None:
         task = asyncio.create_task(coro)
@@ -622,7 +625,7 @@ class Supervisor:
         task.add_done_callback(self._tasks.discard)
 
     async def shutdown(self) -> None:
-        """Hub kapanırken öğelere dokunmaz (yeniden açılınca sahiplenir); yalnız görevleri bitirir."""
+        """On hub shutdown, leaves entries alone (adopted on the next start); only ends the tasks."""
         for task in list(self._tasks):
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)

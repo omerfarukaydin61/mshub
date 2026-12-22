@@ -26,7 +26,7 @@
 - **Commit kapsamı:** birlikte değişen bileşenler (bir sözleşmenin iki tarafı) ve
   değişikliği anlatan belgeler tek commit'e girer.
 - **Yayın:** `<bileşen>/vX.Y.Z` tag'leri, yalnız kullanıcı isteyince.
-- **Uzak repo:** henüz yok (Faz 0'da kullanıcı görevi).
+- **Uzak repo:** GitHub, herkese açık. Kişisel bilgi, mutlak host yolu ve sır commit'lenmez.
 
 ## Uyumluluk politikası
 
@@ -35,6 +35,11 @@ değişince eskisi aynı commit'te kaldırılır. Takma ad, geri düşüş, eski
 "şimdilik ikisi de kalsın" olmaz. Belgeler yalnız yeni durumu anlatacak şekilde yeniden
 yazılır. Tek istisna dış bir sistemin dayattığı kısıtlardır; bunlar asla varsayılmaz,
 kullanıcıya sorulur.
+
+## Dil
+
+Repodaki her şey İngilizcedir; README'ler ve belgeler Türkçe de bulunur (`README.tr.md`,
+`mshub-docs/tr/`) ve iki dil aynı işte güncellenir ([kararlar/0013](kararlar/0013-varsayilan-dil-ingilizce.md)).
 
 ## Araçlar
 

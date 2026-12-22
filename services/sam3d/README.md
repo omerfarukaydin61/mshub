@@ -1,62 +1,65 @@
 # services/sam3d
 
-Görüntüdeki maskeli bir nesnenin 3B'si: köşe renkli mesh (GLB), gaussian splat (PLY) ve
-nesnenin kameraya göre yeri. Meta'nın SAM 3D Objects modeli; kurulum ve VRAM seçimleri:
-[../../mshub-docs/kararlar/0012-sam3d-objects.md](../../mshub-docs/kararlar/0012-sam3d-objects.md).
+English · [Türkçe](README.tr.md)
 
-Tür: **model öğesi**. Compose servisi değildir: hub `mshub.yaml`'a göre derler, başlatır ve
-durdurur. İmaj ve konteyner adı `mshub-sam3d`
-([../../mshub-docs/kararlar/0003-manifest-tabanli-ogeler.md](../../mshub-docs/kararlar/0003-manifest-tabanli-ogeler.md)).
+A masked object in an image, in 3D: a vertex-coloured mesh (GLB), a gaussian splat (PLY) and the
+object's place relative to the camera. Meta's SAM 3D Objects model; setup and VRAM choices:
+[../../mshub-docs/decisions/0012-sam3d-objects.md](../../mshub-docs/decisions/0012-sam3d-objects.md).
 
-## Çalıştırma
+Kind: **model entry**. It is not a compose service: the hub builds, starts and stops it according
+to `mshub.yaml`. The image and container name is `mshub-sam3d`
+([../../mshub-docs/decisions/0003-manifest-based-entries.md](../../mshub-docs/decisions/0003-manifest-based-entries.md)).
+
+## Running
 
 ```bash
-# bir kez: facebook/sam-3d-objects erişimi kısıtlı, önce Hugging Face'te erişim isteyin
+# once: facebook/sam-3d-objects is gated, request access on Hugging Face first
 hf download facebook/sam-3d-objects --include "checkpoints/*"
 hf download Ruicheng/moge-vitl
 mshub info sam3d
-mshub run sam3 --image oda.jpg --prompt "chair" --out sandalye   # maske
-mshub run sam3d --image oda.jpg --mask sandalye/masks/0.png
-mshub run sam3d --image kupa.png                                 # saydam arka planlı görüntü
+mshub run sam3 --image room.jpg --prompt "chair" --out chair     # mask
+mshub run sam3d --image room.jpg --mask chair/masks/0.png
+mshub run sam3d --image mug.png                                  # image with a transparent background
 ```
 
-Geliştirme (host'ta yalnız sözleşme katmanı kurulur; torch ve model kodu Linux'a özel):
+Development (on the host only the contract layer is installed; torch and the model code are
+Linux-only):
 
 ```bash
-uv sync && uv run pytest        # taklit modelle birim testleri
-mshub build sam3d               # imaj: hub derler
+uv sync && uv run pytest        # unit tests with a fake model
+mshub build sam3d               # image: built by the hub
 ```
 
-## Yapı
+## Structure
 
-| Modül | İş |
+| Module | Role |
 |---|---|
-| `src/mshub_sam3d/app.py` | worker sözleşmesi: `/healthz`, `/api/infer`; model arka planda yüklenir |
-| `src/mshub_sam3d/core.py` | ayar doğrulama, EXIF yönü, maskeyi alfa kanalına yazma, sonuç zip'i (torch'suz) |
-| `src/mshub_sam3d/model.py` | `pipeline.yaml`'dan kurulum (hedef beyaz listesi), modelleri CPU'da tutup sırayla GPU'ya alma, GLB/PLY dışa aktarımı |
+| `src/mshub_sam3d/app.py` | worker contract: `/healthz`, `/api/infer`; the model loads in the background |
+| `src/mshub_sam3d/core.py` | settings validation, EXIF orientation, writing the mask into the alpha channel, result zip (torch-free) |
+| `src/mshub_sam3d/model.py` | setup from `pipeline.yaml` (target whitelist), keeping the models on the CPU and moving them to the GPU in turn, GLB/PLY export |
 
-Sabitler:
-- torch 2.8.0 ve torchvision 0.23.0, PyTorch'un cu128 index'inden; kaolin 0.18.0 NVIDIA'nın
-  `torch-2.8.0_cu128` wheel sayfasından (`pyproject.toml` + `uv.lock`). Upstream torch
-  2.5.1 cu121'e sabitli; o sürümde `sm_120` yok;
-- `spconv-cu126` 2.3.8 (seyrek evrişim) torch'un CUDA 12.8 çalışma zamanıyla çalışır;
-- MoGe upstream'in sabitlediği `a8c3734` commit'inden;
-- `sam3d_objects` paket olarak kurulmaz: Dockerfile `facebookresearch/sam-3d-objects`
-  `f91db41`'den yalnız kaynak dizinini `/opt/sam3d`'ye koyar (`PYTHONPATH`);
-- pytorch3d (`75ebeea`) ve gsplat (`2323de5`) ayrı bir aşamada `nvidia/cuda:12.8.1-devel`
-  üzerinde RTX 20–50 mimarileri için wheel olarak derlenir; derleyici çalışma imajına girmez;
-- dinov2'nin kodu (`7764ea0`) imajda torch.hub önbelleğinde (`TORCH_HOME=/opt/torch`):
-  koşul kodlayıcısı onu `torch.hub.load` ile yükler, konteyner GitHub'a çıkmaz;
-- dikkat katmanları torch'un `sdpa`'sıyla çalışır (upstream'in varsayılanı): flash-attn ve
-  xformers gerekmez;
-- open3d ve pyvista içe aktarılırken yüklenen kütüphaneler için çalışma aşamasında `libegl1`,
-  `libusb-1.0-0` ve yardımcıları kurulur (ekran açılmaz).
+Pinned:
+- torch 2.8.0 and torchvision 0.23.0, from PyTorch's cu128 index; kaolin 0.18.0 from NVIDIA's
+  `torch-2.8.0_cu128` wheel page (`pyproject.toml` + `uv.lock`). Upstream is pinned to torch
+  2.5.1 cu121, which has no `sm_120`;
+- `spconv-cu126` 2.3.8 (sparse convolution) works with torch's CUDA 12.8 runtime;
+- MoGe from the commit upstream pins, `a8c3734`;
+- `sam3d_objects` is not installed as a package: the Dockerfile puts only the source directory
+  from `facebookresearch/sam-3d-objects` `f91db41` into `/opt/sam3d` (`PYTHONPATH`);
+- pytorch3d (`75ebeea`) and gsplat (`2323de5`) are built as wheels for the RTX 20–50 architectures
+  in a separate stage on `nvidia/cuda:12.8.1-devel`; the compiler does not enter the runtime image;
+- dinov2's code (`7764ea0`) is in the image, in the torch.hub cache (`TORCH_HOME=/opt/torch`): the
+  condition encoder loads it with `torch.hub.load`, the container does not access GitHub;
+- the attention layers run on torch's `sdpa` (upstream's default): flash-attn and xformers are not
+  needed;
+- for the libraries that open3d and pyvista load on import, the runtime stage installs `libegl1`,
+  `libusb-1.0-0` and their helpers (no display is opened).
 
-Upstream'den ayrılıklar:
-- Upstream bütün modelleri (~13 GB, fp32) GPU'da kurar; resmi gereksinim 32 GB VRAM.
-  Worker modelleri CPU'da kurar, her model çağrılmadan hemen önce GPU'ya alır, o an GPU'da
-  olanı CPU'ya indirir; iş bitince GPU'da yalnız MoGe kalır.
-- `notebook/inference.py` kullanılmaz (gradio, kaolin görselleştirici, `CONDA_PREFIX`
-  ister); aynı çağrı (`with_mesh_postprocess=False`, `use_vertex_color=True`) burada.
-- Hydra hedefleri upstream'in beyaz listesiyle denetlenir (`sam3d_objects`, `torch`,
+Differences from upstream:
+- Upstream builds all models (~13 GB, fp32) on the GPU; the official requirement is 32 GB VRAM.
+  The worker builds the models on the CPU, moves each model to the GPU right before it is called
+  and moves the one on the GPU at that moment to the CPU; after the job only MoGe stays on the GPU.
+- `notebook/inference.py` is not used (it needs gradio, the kaolin visualizer and `CONDA_PREFIX`);
+  the same call (`with_mesh_postprocess=False`, `use_vertex_color=True`) is made here.
+- Hydra targets are checked against upstream's whitelist (`sam3d_objects`, `torch`,
   `torchvision`, `moge`).

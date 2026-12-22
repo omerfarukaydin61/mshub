@@ -1,1 +1,1 @@
-"""mshub echo öğesi: worker sözleşmesinin referans gerçeklemesi (mshub-docs/03-sozlesmeler.md §2)."""
+"""mshub echo entry: reference worker contract implementation (mshub-docs/03-contracts.md §2)."""

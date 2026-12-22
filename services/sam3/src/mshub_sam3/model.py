@@ -1,6 +1,6 @@
-"""SAM 3.1 checkpoint'i, resmi `sam3` paketinin görüntü modeliyle (karar 0009).
+"""SAM 3.1 checkpoint with the image model of the official `sam3` package (decision 0009).
 
-Yalnız konteynerde (Linux + CUDA) içe aktarılır; torch ve sam3 host'ta kurulu değildir.
+Imported only in the container (Linux + CUDA); torch and sam3 are not installed on the host.
 """
 
 from __future__ import annotations
@@ -20,8 +20,8 @@ from mshub_sam3.core import Query, Segmentation, normalized_cxcywh
 
 log = logging.getLogger("mshub_sam3")
 
-# 3.1 checkpoint'inde yalnız görüntü omurgasının attığı (scalp=1) 0,5x seviyesi yoktur.
-# Başka bir eksik anahtar, sam3 commit'i ile checkpoint'in uyuşmadığını gösterir.
+# The 3.1 checkpoint lacks only the 0.5x level, which the image backbone drops (scalp=1).
+# Any other missing key means the sam3 commit and the checkpoint do not match.
 ALLOWED_MISSING_PREFIX = "backbone.vision_backbone.convs.3."
 
 
@@ -31,10 +31,10 @@ class Sam3Segmenter:
         self.info = info
 
     def segment(self, image: Image.Image, query: Query) -> Segmentation:
-        """Bir görüntü ve istemler → örnekler. Tek iş parçacığında, sırayla çağrılır."""
+        """One image and prompts → instances. Called sequentially, one thread at a time."""
         width, height = image.size
         started = time.perf_counter()
-        # autocast iş parçacığına özeldir: her çağrıda bu iş parçacığında açılır.
+        # autocast is per thread: it is enabled in this thread on every call.
         with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
             self.processor.confidence_threshold = query.threshold
             state = self.processor.set_image(image)
@@ -60,9 +60,9 @@ class Sam3Segmenter:
 
 
 def load(repo: str, filename: str) -> Sam3Segmenter:
-    """Checkpoint'i bağlı HF cache'ten bulur (HF_HUB_OFFLINE=1), modeli GPU'ya yükler."""
+    """Finds the checkpoint in the mounted HF cache (HF_HUB_OFFLINE=1), loads it onto the GPU."""
     if not torch.cuda.is_available():
-        raise RuntimeError("CUDA yok: konteyner GPU'suz başlatılmış")
+        raise RuntimeError("no CUDA: the container was started without a GPU")
     started = time.perf_counter()
     path = hf_hub_download(repo_id=repo, filename=filename)
     revision = Path(path).parent.name
@@ -79,10 +79,10 @@ def load(repo: str, filename: str) -> Sam3Segmenter:
     bad = [k for k in missing if not k.startswith(ALLOWED_MISSING_PREFIX)]
     if bad:
         raise RuntimeError(
-            f"checkpoint görüntü modeline uymuyor: {len(bad)} eksik anahtar, ör. {bad[:5]}"
+            f"checkpoint does not match the image model: {len(bad)} missing keys, e.g. {bad[:5]}"
         )
     log.info(
-        "ağırlıklar yüklendi: %d tensör, %d kullanılmayan, izinli eksik %d",
+        "weights loaded: %d tensors, %d unused, %d allowed missing",
         len(detector),
         len(unexpected),
         len(missing),
@@ -93,7 +93,7 @@ def load(repo: str, filename: str) -> Sam3Segmenter:
     processor = Sam3Processor(model, device="cuda")
     warm_up(processor)
     log.info(
-        "model hazır: %.1f sn, VRAM %.2f GB",
+        "model ready: %.1f s, VRAM %.2f GB",
         time.perf_counter() - started,
         torch.cuda.memory_allocated() / 2**30,
     )
@@ -101,7 +101,7 @@ def load(repo: str, filename: str) -> Sam3Segmenter:
 
 
 def warm_up(processor: Sam3Processor) -> None:
-    """İlk gerçek isteğin CUDA çekirdek seçimini beklememesi için bir boş geçiş."""
+    """One blank pass, so the first real request does not wait for CUDA kernel selection."""
     blank = Image.fromarray(np.zeros((64, 64, 3), dtype=np.uint8))
     with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
         processor.set_text_prompt("object", processor.set_image(blank))

@@ -1,7 +1,8 @@
-"""İstek doğrulama ve sonuç zip'i: torch'suz (numpy + Pillow), host'ta test edilir.
+"""Request validation and the result zip: torch-free (numpy + Pillow), tested on the host.
 
-Model katmanı (`model.py`) bir `Segmenter`'dır: görüntü ve istemleri alır, örnek başına
-maske / kutu / skor döner. Burası istemi doğrular ve çıktıları 03 §2'deki zip'e dönüştürür.
+The model layer (`model.py`) is a `Segmenter`: it takes the image and the prompts and returns a
+mask / box / score per instance. This module validates the prompt and turns the outputs into
+the zip of 03 §2.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
 Box = tuple[float, float, float, float]
 
-# Örnek renkleri (bindirme): birbirinden ayrışan, koyu ve açık zeminde okunur tonlar.
+# Instance colours (overlay): distinct tones, readable on dark and light backgrounds.
 PALETTE = [
     (230, 25, 75),
     (60, 180, 75),
@@ -40,7 +41,7 @@ MASK_ALPHA = 0.5
 
 
 class BadRequest(ValueError):
-    """Kullanıcı girdisi anlamca yanlış: worker 400 döner, mesaj CLI'da basılır."""
+    """User input is semantically wrong: the worker returns 400, the CLI prints the message."""
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,7 @@ class Query:
 
 @dataclass
 class Segmentation:
-    """`masks`: (N, H, W) bool · `boxes`: (N, 4) piksel x1,y1,x2,y2 · `scores`: (N,)."""
+    """`masks`: (N, H, W) bool · `boxes`: (N, 4) pixels x1,y1,x2,y2 · `scores`: (N,)."""
 
     masks: np.ndarray
     boxes: np.ndarray
@@ -66,64 +67,63 @@ class Segmenter(Protocol):
 
 
 def parse_query(params: dict[str, Any], width: int, height: int) -> Query:
-    """Hub tipleri doğruladı; burada anlam denetlenir (03 §2)."""
+    """The hub has validated the types; the meaning is checked here (03 §2)."""
     prompt = params.get("prompt")
     if prompt is not None and not isinstance(prompt, str):
-        raise BadRequest("'prompt' metin olmalı")
+        raise BadRequest("'prompt' must be text")
     prompt = (prompt or "").strip() or None
     boxes = parse_boxes(params.get("box"), "box", width, height)
     exclude = parse_boxes(params.get("exclude"), "exclude", width, height)
     if prompt is None and not boxes:
-        raise BadRequest("istem yok: --prompt (metin) ya da --box (örnek kutu) verin")
+        raise BadRequest("no prompt: give --prompt (text) or --box (example box)")
     threshold = params.get("threshold", 0.5)
     if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
-        raise BadRequest("'threshold' sayı olmalı")
+        raise BadRequest("'threshold' must be a number")
     if not 0.0 <= threshold <= 1.0:
-        raise BadRequest(f"--threshold 0 ile 1 arasında olmalı (verilen: {threshold})")
+        raise BadRequest(f"--threshold must be between 0 and 1 (given: {threshold})")
     return Query(prompt=prompt, boxes=boxes, exclude=exclude, threshold=float(threshold))
 
 
 def parse_boxes(value: Any, name: str, width: int, height: int) -> list[Box]:
-    """Düz sayı listesi → 4'erli kutular; görüntüye kırpılır, boş kutu reddedilir."""
+    """Flat list of numbers → boxes of 4; clipped to the image, an empty box is rejected."""
     if value is None:
         return []
     if not isinstance(value, list) or not all(
         isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value
     ):
-        raise BadRequest(f"--{name} sayı listesi olmalı: x1,y1,x2,y2")
+        raise BadRequest(f"--{name} must be a list of numbers: x1,y1,x2,y2")
     if not value or len(value) % 4:
         raise BadRequest(
-            f"--{name} 4'ün katı sayıda değer ister (kutu başına x1,y1,x2,y2); "
-            f"verilen: {len(value)}"
+            f"--{name} needs a multiple of 4 values (x1,y1,x2,y2 per box); given: {len(value)}"
         )
     boxes: list[Box] = []
     for i in range(0, len(value), 4):
         x1, y1, x2, y2 = value[i : i + 4]
         if x2 <= x1 or y2 <= y1:
-            raise BadRequest(f"--{name}: x2 > x1 ve y2 > y1 olmalı (verilen: {x1},{y1},{x2},{y2})")
+            raise BadRequest(f"--{name}: x2 > x1 and y2 > y1 required (given: {x1},{y1},{x2},{y2})")
         cx1, cy1 = min(max(x1, 0), width), min(max(y1, 0), height)
         cx2, cy2 = min(max(x2, 0), width), min(max(y2, 0), height)
         if cx2 - cx1 < 1 or cy2 - cy1 < 1:
             raise BadRequest(
-                f"--{name}: kutu {x1},{y1},{x2},{y2} görüntünün ({width}x{height}) dışında"
+                f"--{name}: box {x1},{y1},{x2},{y2} is outside the image ({width}x{height})"
             )
         boxes.append((float(cx1), float(cy1), float(cx2), float(cy2)))
     return boxes
 
 
 def normalized_cxcywh(box: Box, width: int, height: int) -> list[float]:
-    """Piksel x1,y1,x2,y2 → sam3'ün beklediği [0,1] aralığında cx,cy,w,h."""
+    """Pixels x1,y1,x2,y2 → cx,cy,w,h in the [0,1] range that sam3 expects."""
     x1, y1, x2, y2 = box
     return [(x1 + x2) / 2 / width, (y1 + y2) / 2 / height, (x2 - x1) / width, (y2 - y1) / height]
 
 
 def load_image(data: bytes) -> Image.Image:
-    """EXIF yönü uygulanmış RGB görüntü: maskeler kullanıcının gördüğü yönde çıkar."""
+    """RGB image with the EXIF orientation applied: masks come out the way the user sees it."""
     try:
         with Image.open(io.BytesIO(data)) as raw:
             image = ImageOps.exif_transpose(raw).convert("RGB")
     except (UnidentifiedImageError, OSError) as exc:
-        raise BadRequest(f"görüntü okunamadı ({exc}); jpg, png ya da webp verin") from exc
+        raise BadRequest(f"cannot read image ({exc}); give a jpg, png or webp") from exc
     return image
 
 
@@ -133,7 +133,7 @@ def order_by_score(seg: Segmentation) -> Segmentation:
 
 
 def build_zip(image: Image.Image, filename: str | None, query: Query, seg: Segmentation) -> bytes:
-    """result.json + overlay.png + masks/<i>.png (skora göre azalan sıra; id = sıra)."""
+    """result.json + overlay.png + masks/<i>.png (descending score; id = position)."""
     seg = order_by_score(seg)
     width, height = image.size
     instances: list[dict[str, Any]] = []
@@ -170,7 +170,7 @@ def build_zip(image: Image.Image, filename: str | None, query: Query, seg: Segme
 
 
 def overlay(image: Image.Image, seg: Segmentation) -> Image.Image:
-    """Maskeler yarı saydam renkle, kutular ve `id` etiketleri aynı renkle çizilir."""
+    """Masks are drawn in a translucent colour, boxes and `id` labels in the same colour."""
     canvas = np.asarray(image, dtype=np.float32).copy()
     colors = [PALETTE[i % len(PALETTE)] for i in range(len(seg.scores))]
     for mask, color in zip(seg.masks, colors):
@@ -185,7 +185,7 @@ def overlay(image: Image.Image, seg: Segmentation) -> Image.Image:
         label = f"{i} {float(seg.scores[i]):.2f}"
         left, top, right, bottom = font.getbbox(label)
         tag_w, tag_h = right - left + 2 * width, bottom - top + 2 * width
-        # Etiket kutunun üstüne; yer yoksa kutunun içine.
+        # Label above the box; inside it if there is no room.
         ty = y1 - tag_h if y1 - tag_h >= 0 else y1
         draw.rectangle((x1, ty, x1 + tag_w, ty + tag_h), fill=color)
         draw.text((x1 + width - left, ty + width - top), label, fill=(0, 0, 0), font=font)

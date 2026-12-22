@@ -1,13 +1,13 @@
-# mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1, şema: mshub-docs/semalar/manifest.schema.json
+# mshub entry manifest — format: mshub-docs/03-contracts.md §1, schema: mshub-docs/schemas/manifest.schema.json
 name: echo
 kind: model
 version: 0.1.0
-title: echo — test öğesi
-summary: Parametreleri ve girdi dosyalarını geri döner; yavaş ve başarısız işi taklit eder.
+title: echo — test entry
+summary: Echoes back parameters and input files; imitates slow and failing jobs.
 description: |
-  GPU ve ağırlık gerektirmeyen test öğesi. Hub ve CLI'ın bütün yaşam döngüsünü
-  (derle → başlat → sağlık → iş → sonuç → boşta durdur → tahliye) saniyeler içinde
-  denemek için vardır. Worker sözleşmesinin referans gerçeklemesidir.
+  A test entry that needs no GPU and no weights. It exists to try the whole life cycle of
+  the hub and the CLI (build → start → health → job → result → idle stop → eviction) within
+  seconds. It is the reference implementation of the worker contract.
 tags: [test]
 
 gpu: false
@@ -22,29 +22,29 @@ env:
 params:
   - name: msg
     type: string
-    help: Geri dönecek mesaj (result.json → params.msg)
+    help: Message to echo back (result.json → params.msg)
   - name: file
     type: file
-    help: Geri dönecek dosya (files/<ad>)
+    help: File to echo back (files/<name>)
   - name: sleep
     type: float
     default: 0
-    help: İşi bu kadar saniye beklet (yavaş iş taklidi)
+    help: Delay the job by this many seconds (imitates a slow job)
   - name: fail
     type: bool
     default: false
-    help: İşi 500 ile başarısız yap (hata taklidi)
+    help: Fail the job with a 500 (imitates an error)
 
 outputs:
   - path: result.json
-    help: Gelen parametreler ve dosya listesi
+    help: Received parameters and the file list
   - path: files/*
-    help: Yüklenen dosyalar, değişmeden
+    help: Uploaded files, unchanged
 
 examples:
-  - cmd: mshub run echo --msg merhaba
-    help: Yalnız mesaj
-  - cmd: mshub run echo --msg merhaba --file ./ornek.txt
-    help: Dosyayı geri al
+  - cmd: mshub run echo --msg hello
+    help: Message only
+  - cmd: mshub run echo --msg hello --file ./sample.txt
+    help: Get the file back
   - cmd: mshub run echo --sleep 30
-    help: 30 sn süren bir iş (kuyruk ve meşgul durumunu görmek için)
+    help: A job that takes 30 s (to see the queue and the busy state)

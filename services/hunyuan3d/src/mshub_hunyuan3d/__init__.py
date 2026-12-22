@@ -1,1 +1,1 @@
-"""mshub hunyuan3d öğesi: görüntüden 3B mesh (karar 0010)."""
+"""mshub hunyuan3d entry: 3D mesh from an image (decision 0010)."""

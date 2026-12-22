@@ -1,4 +1,4 @@
-"""Config, parametre doğrulama, katalog ve kimlik birimleri."""
+"""Units: config, parameter validation, catalog and ids."""
 
 from pathlib import Path
 
@@ -99,17 +99,17 @@ def test_params_collects_every_error():
     err = info.value
     assert err.status == 400 and err.code == "bad_params"
     for fragment in (
-        "bilinmeyen parametre: nope",
-        "bilinmeyen dosya parametresi: other",
+        "unknown parameter: nope",
+        "unknown file parameter: other",
         "steps",
         "fmt",
-        "image: dosya params'ta değil",
+        "image: a file is uploaded as its own part",
     ):
         assert fragment in err.message
 
 
 def test_params_required_file_missing():
-    with pytest.raises(HubError, match="image: zorunlu dosya eksik"):
+    with pytest.raises(HubError, match="image: required file missing"):
         validate_params(M, {}, set())
 
 
@@ -125,7 +125,7 @@ def test_params_bool_is_not_int():
         validate_params(M, {"steps": True}, {"image"})
 
 
-# ── katalog ──────────────────────────────────────────────────────────────────
+# ── catalog ──────────────────────────────────────────────────────────────────
 
 
 def test_catalog_discovers_and_reports_invalid(tree: Path):
@@ -145,12 +145,12 @@ def test_catalog_reloads_changed_manifest(tree: Path):
     catalog = Catalog(tree / "src", tree / "hf")
     assert catalog.manifest("echo").title == "echo"
     path = tree / "src" / "services" / "echo" / "mshub.yaml"
-    path.write_text(path.read_text(encoding="utf-8").replace("title: echo", "title: yeni"), "utf-8")
+    path.write_text(path.read_text(encoding="utf-8").replace("title: echo", "title: new"), "utf-8")
     import os
 
     st = path.stat()
     os.utime(path, (st.st_atime, st.st_mtime + 5))
-    assert catalog.manifest("echo").title == "yeni"
+    assert catalog.manifest("echo").title == "new"
 
 
 def test_catalog_weights(tree: Path):

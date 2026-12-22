@@ -1,12 +1,12 @@
 [project]
 name = "mshub-sam3d"
 version = "0.1.0"
-description = "mshub sam3d öğesi: görüntü + maske → nesnenin 3B'si (SAM 3D Objects)"
+description = "mshub sam3d entry: image + mask → the object in 3D (SAM 3D Objects)"
 requires-python = ">=3.12,<3.13"
-# Model bağımlılıkları yalnız Linux'ta (konteyner). Host'ta (Windows) yalnız sözleşme
-# katmanı kurulur; birim testleri taklit modelle koşar. Upstream kod (sam3d_objects) paket
-# olarak kurulmaz; Dockerfile onu sabit commit'ten imaja koyar. pytorch3d ve gsplat da
-# Dockerfile'da derlenen wheel'ler (karar 0012).
+# Model dependencies only on Linux (the container). On the host (Windows) only the contract
+# layer is installed; unit tests run with a fake model. The upstream code (sam3d_objects) is not
+# installed as a package; the Dockerfile puts it into the image from a pinned commit. pytorch3d
+# and gsplat are wheels, also built in the Dockerfile (decision 0012).
 dependencies = [
     "fastapi>=0.168.3",
     "numpy>=2",
@@ -15,13 +15,13 @@ dependencies = [
     "uvicorn[standard]>=0.58.0",
     "torch==2.8.0 ; sys_platform == 'linux'",
     "torchvision==0.23.0 ; sys_platform == 'linux'",
-    # torch 2.8.0 cu128 için hazır wheel'i olan son sürüm (find-links aşağıda)
+    # latest version with a prebuilt wheel for torch 2.8.0 cu128 (find-links below)
     "kaolin==0.18.0 ; sys_platform == 'linux'",
-    # seyrek evrişim; cu126 wheel'i torch'un CUDA 12.8 çalışma zamanıyla çalışır (Faz 8 denemesi)
+    # sparse convolution; the cu126 wheel works with torch's CUDA 12.8 runtime (Phase 8 trial)
     "spconv-cu126==2.3.8 ; sys_platform == 'linux'",
-    # derinlik (nokta haritası) modeli; upstream'in sabitlediği commit
+    # depth (point map) model; the commit upstream pins
     "moge ; sys_platform == 'linux'",
-    # sam3d_objects'in çıkarım yolunun içe aktardıkları
+    # imported by sam3d_objects' inference path
     "hydra-core==1.3.2 ; sys_platform == 'linux'",
     "omegaconf ; sys_platform == 'linux'",
     "lightning ; sys_platform == 'linux'",
@@ -47,10 +47,10 @@ dependencies = [
     "astor ; sys_platform == 'linux'",
     "opencv-python-headless ; sys_platform == 'linux'",
     "tqdm ; sys_platform == 'linux'",
-    # pytorch3d wheel'inin bağımlılıkları (wheel --no-deps kurulur)
+    # dependencies of the pytorch3d wheel (the wheel is installed with --no-deps)
     "iopath ; sys_platform == 'linux'",
     "fvcore ; sys_platform == 'linux'",
-    # gsplat wheel'inin bağımlılıkları
+    # dependencies of the gsplat wheel
     "jaxtyping ; sys_platform == 'linux'",
     "rich ; sys_platform == 'linux'",
 ]

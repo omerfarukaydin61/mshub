@@ -1,6 +1,6 @@
-# Dilden bağımsız temel. Ekosisteme özgü girdileri (derleme çıktısı, bağımlılık
-# dizini, cache) projenin kendi aracının ürettiği .gitignore'dan ya da standart
-# şablondan ekleyin.
+# Language-independent baseline. Add ecosystem-specific entries (build output, dependency
+# directory, cache) from the .gitignore the project's own tool generates or from the
+# standard template.
 .env
 volumes/
 outputs/

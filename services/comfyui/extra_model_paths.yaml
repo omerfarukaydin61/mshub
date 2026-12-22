@@ -1,6 +1,6 @@
-# mshub comfyui — bağlı modeller klasörü (MSHUB_MOUNT_COMFYUI_MODELS → /models).
-# ComfyUI'nin standart klasör adları; olmayan klasörler yok sayılır. Kullanıcının ComfyUI
-# klasöründeki Windows extra_model_paths.yaml'ına dokunulmaz (kararlar/0008).
+# mshub comfyui — mounted models folder (MSHUB_MOUNT_COMFYUI_MODELS → /models).
+# ComfyUI's standard folder names; missing folders are ignored. The Windows
+# extra_model_paths.yaml in the user's ComfyUI folder is left untouched (decisions/0008).
 mshub_models:
   base_path: /models
   checkpoints: checkpoints

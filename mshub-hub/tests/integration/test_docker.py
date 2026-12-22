@@ -1,8 +1,8 @@
-"""Gerçek Docker'a karşı entegrasyon testleri — `make test-integration`.
+"""Integration tests against real Docker — `make test-integration`.
 
-Bir konteynerde (compose `hub-test`, Docker soketi bağlı, `${MSHUB_NETWORK}` ağında) koşar:
-worker'lara konteyner adıyla ancak o ağdan ulaşılır. Öğeler `services/echo`'nun
-kopyalarıdır (`itest-*`); test sonunda konteynerleri ve imajları silinir.
+They run in a container (compose `hub-test`, Docker socket mounted, on the `${MSHUB_NETWORK}`
+network): workers can be reached by container name only from that network. The entries are copies
+of `services/echo` (`itest-*`); their containers and images are deleted when the tests end.
 """
 
 from __future__ import annotations
@@ -71,9 +71,9 @@ def hub(tree: Path):
 
     @contextmanager
     def open_hub():
-        """Hub'ı açar ve önceki testlerden kalan öğelerin sahiplenilmesini bekler."""
+        """Opens the hub and waits until entries left by earlier tests are adopted."""
         with TestClient(create_app(settings, poll_s=0.05, vram_wait_s=0.2)) as client:
-            wait_for(lambda: "starting" not in states(client).values(), 60, "sahiplenme")
+            wait_for(lambda: "starting" not in states(client).values(), 60, "adoption")
             yield client
 
     return open_hub
@@ -98,7 +98,7 @@ def wait_job(client: TestClient, job_id: str, timeout: float = 600, poll: float 
         if job["state"] in ("done", "error", "cancelled"):
             return job
         time.sleep(poll)
-    raise AssertionError(f"iş bitmedi: {job}")
+    raise AssertionError(f"job did not finish: {job}")
 
 
 def states(client: TestClient) -> dict[str, str]:
@@ -111,7 +111,7 @@ def wait_for(predicate, timeout: float, what: str) -> None:
         if predicate():
             return
         time.sleep(0.2)
-    raise AssertionError(f"olmadı: {what}")
+    raise AssertionError(f"did not happen: {what}")
 
 
 def container_id(name: str) -> str | None:
@@ -123,24 +123,24 @@ def container_id(name: str) -> str | None:
 
 def test_cold_and_warm_job(hub):
     with hub() as client:
-        files = {"file": ("girdi.txt", b"merhaba dunya", "text/plain")}
-        job = wait_job(client, submit(client, "itest-echo", {"msg": "soguk"}, files=files))
+        files = {"file": ("input.txt", b"hello world", "text/plain")}
+        job = wait_job(client, submit(client, "itest-echo", {"msg": "cold"}, files=files))
         assert job["state"] == "done", job
         archive = zipfile.ZipFile(io.BytesIO(client.get(f"/api/jobs/{job['id']}/result").content))
         result = json.loads(archive.read("result.json"))
-        assert result["params"]["msg"] == "soguk"
-        assert archive.read("files/girdi.txt") == b"merhaba dunya"
+        assert result["params"]["msg"] == "cold"
+        assert archive.read("files/input.txt") == b"hello world"
         assert states(client)["itest-echo"] == "ready"
 
         timings = []
         for i in range(5):
             start = time.perf_counter()
-            job_id = submit(client, "itest-echo", {"msg": f"sicak-{i}"})
+            job_id = submit(client, "itest-echo", {"msg": f"warm-{i}"})
             job = wait_job(client, job_id, timeout=10, poll=0.01)
             assert job["state"] == "done"
             assert client.get(f"/api/jobs/{job_id}/result").status_code == 200
             timings.append(time.perf_counter() - start)
-        print(f"  sıcak gidiş-dönüş (s): {', '.join(f'{t:.3f}' for t in timings)}")
+        print(f"  warm round trip (s): {', '.join(f'{t:.3f}' for t in timings)}")
         assert max(timings) < 1.0
 
 
@@ -163,7 +163,7 @@ def test_eviction(hub):
 
 def test_vram_busy_and_wait(hub):
     with hub() as client:
-        holder = submit(client, "itest-big-a", {"sleep": 4})  # big-b'yi tahliye eder
+        holder = submit(client, "itest-big-a", {"sleep": 4})  # evicts big-b
         wait_for(lambda: states(client).get("itest-big-a") == "busy", 120, "big-a busy")
         refused = wait_job(client, submit(client, "itest-big-b"))
         assert refused["error"]["code"] == "vram_busy", refused
@@ -178,7 +178,7 @@ def test_vram_busy_and_wait(hub):
 def test_idle_stop(hub):
     with hub() as client:
         assert wait_job(client, submit(client, "itest-echo", keep="2s"))["state"] == "done"
-        wait_for(lambda: "itest-echo" not in states(client), 10, "boşta durdurma")
+        wait_for(lambda: "itest-echo" not in states(client), 10, "idle stop")
         assert container_id("itest-echo") is None
 
 
@@ -199,5 +199,5 @@ def test_retention_removes_old_results(hub):
         wait_for(
             lambda: client.get(f"/api/jobs/{job['id']}").status_code == 404,
             RETENTION_S + 5,
-            "saklama süresi temizliği",
+            "retention cleanup",
         )

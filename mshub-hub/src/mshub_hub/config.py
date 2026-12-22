@@ -1,6 +1,6 @@
-"""Hub ayarları — mshub-docs/03-sozlesmeler.md §7.
+"""Hub settings — mshub-docs/03-contracts.md §7.
 
-Varsayılan yoktur: eksik ya da hatalı bir env açılışı hemen durdurur.
+There are no defaults: a missing or invalid env variable stops startup immediately.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ REQUIRED = (
 
 
 class ConfigError(Exception):
-    """Eksik ya da geçersiz ayar; mesajı açılışta basılır."""
+    """A missing or invalid setting; its message is printed at startup."""
 
 
 @dataclass(frozen=True)
@@ -35,28 +35,28 @@ class Settings:
     jobs_dir: Path
     src_dir: Path
     hf_cache_dir: Path
-    job_retention_s: int | None  # None = never (sonuçlar silinmez)
+    job_retention_s: int | None  # None = never (results are not deleted)
     vram_budget_gb: float
     reap_interval_s: int
     network: str
-    mounts: Mapping[str, str]  # MSHUB_MOUNT_<AD> → host yolu (Docker bind kaynağı)
+    mounts: Mapping[str, str]  # MSHUB_MOUNT_<NAME> → host path (Docker bind source)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Settings:
         missing = [key for key in REQUIRED if not env.get(key)]
         if missing:
-            raise ConfigError(f"eksik env: {', '.join(missing)} (docker-compose.yml / .env)")
+            raise ConfigError(f"missing env: {', '.join(missing)} (docker-compose.yml / .env)")
         try:
             port = int(env["MSHUB_HUB_PORT"])
             budget = float(env["MSHUB_VRAM_BUDGET_GB"])
             retention = duration_seconds(env["MSHUB_JOB_RETENTION"])
             reap = duration_seconds(env["MSHUB_REAP_INTERVAL"])
         except ValueError as exc:
-            raise ConfigError(f"geçersiz env değeri: {exc}") from exc
+            raise ConfigError(f"invalid env value: {exc}") from exc
         if reap is None or reap <= 0:
-            raise ConfigError("MSHUB_REAP_INTERVAL sonlu ve > 0 olmalı (ör. 30s)")
+            raise ConfigError("MSHUB_REAP_INTERVAL must be finite and > 0 (e.g. 30s)")
         if budget < 0:
-            raise ConfigError("MSHUB_VRAM_BUDGET_GB negatif olamaz")
+            raise ConfigError("MSHUB_VRAM_BUDGET_GB cannot be negative")
         return cls(
             port=port,
             jobs_dir=Path(env["MSHUB_JOBS_DIR"]),

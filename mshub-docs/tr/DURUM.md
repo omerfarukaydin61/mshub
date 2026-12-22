@@ -10,7 +10,11 @@ taşınmadan başlanmaz.
 
 ## Son yapılan
 
-- **Git remote açıldı (2026-12-22):** private GitHub reposu, `main` gönderildi. Repo SHA-256
+- **Faz 9 bitti (2026-12-22):** repo İngilizce; README'ler ve belgeler Türkçe de var
+  (`README.tr.md`, `mshub-docs/tr/`, karar 0013). Ayrıntı:
+  [04-yol-haritasi.md](04-yol-haritasi.md), Faz 9 Sonuç.
+- **Git remote açıldı (2026-12-22):** GitHub'da, `main` gönderildi; repo herkese açık (kullanıcı
+  kararı). Repo SHA-256
   nesne biçiminde (remote öyle açıldı); geçmiş çevrildi, içerik ve tarihler aynı.
 - **Repo başka PC'lere hazırlandı (2026-12-22):** kişisel yollar belgelerden çıktı, CUDA
   eklentileri RTX 20–50 için derleniyor, `.gitattributes` eklendi, ComfyUI yolları isteğe
@@ -19,7 +23,7 @@ taşınmadan başlanmaz.
 - **Faz 7 bitti, commit `v0.0.8` (2026-12-22)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-7--durum-göstergesi--agent-skilli) Sonuç.
   - Hub katalog yanıtında `availability` (karar 0011); çıplak `mshub` ve `ls` her öğeyi
-    yeşil `hazır` / turuncu `açılabilir` / kırmızı `açılamaz` ve gerekçesiyle gösterir.
+    yeşil `ready` / turuncu `startable` / kırmızı `blocked` ve gerekçesiyle gösterir.
   - `mshub-cli/skill/SKILL.md` + `make install-skill`; yalnız skill'i okuyan bir agent
     model adı verilmeden sam3'le maske çıkardı.
   - `--json` yolları mutlak; terminal yokken ilerleme satır satır.

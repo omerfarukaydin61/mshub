@@ -1,72 +1,76 @@
 # services/comfyui
 
-ComfyUI çalışma ortamı. Host'taki mevcut ComfyUI klasörünü (kod, custom node'lar, iş
-akışları, çıktılar) ve model klasörünü konteynere bağlar; arayüzü `127.0.0.1:8188`'de açar.
-Seçim ve gerekçe: [../../mshub-docs/kararlar/0008-comfyui-mevcut-klasor.md](../../mshub-docs/kararlar/0008-comfyui-mevcut-klasor.md).
+English · [Türkçe](README.tr.md)
 
-Tür: **uygulama öğesi**. Compose servisi değildir: hub `mshub.yaml`'a göre derler, başlatır ve
-durdurur. İmaj ve konteyner adı `mshub-comfyui`
-([../../mshub-docs/kararlar/0003-manifest-tabanli-ogeler.md](../../mshub-docs/kararlar/0003-manifest-tabanli-ogeler.md)).
+Runtime environment for ComfyUI. It mounts the existing ComfyUI folder on the host (code, custom
+nodes, workflows, outputs) and the models folder into the container, and serves the interface on
+`127.0.0.1:8188`. Choice and rationale:
+[../../mshub-docs/decisions/0008-comfyui-existing-folder.md](../../mshub-docs/decisions/0008-comfyui-existing-folder.md).
 
-## Çalıştırma
+Kind: **app entry**. It is not a compose service: the hub builds, starts and stops it according
+to `mshub.yaml`. The image and container name is `mshub-comfyui`
+([../../mshub-docs/decisions/0003-manifest-based-entries.md](../../mshub-docs/decisions/0003-manifest-based-entries.md)).
+
+## Running
 
 ```bash
 mshub info comfyui
-mshub open comfyui              # konteyneri açar, hazır olunca tarayıcıda 127.0.0.1:8188
-mshub stop comfyui              # uygulamalar boşta kendiliğinden kapanmaz
-mshub build comfyui --clean     # bağımlılıklar bozulunca: venv volume'u silinir, yeniden kurulur
+mshub open comfyui              # starts the container; when ready, opens 127.0.0.1:8188 in the browser
+mshub stop comfyui              # apps do not stop on their own when idle
+mshub build comfyui --clean     # if the dependencies break: deletes the venv volume and reinstalls
 ```
 
-## Yapı
+## Structure
 
-| Dosya | İş |
+| File | Role |
 |---|---|
-| `Dockerfile` | `python:3.12-slim-trixie` + git, ffmpeg, libgl1, libglib2.0-0; torch üçlüsü; torch sürümlerini `/etc/mshub/constraints.txt`'e yazar |
-| `requirements-image.txt` | torch 2.11.0, torchvision 0.26.0, torchaudio 2.11.0 — PyTorch cu130 index'i |
-| `entrypoint.py` | `/venv`'i (sistem paketlerini gören venv) kurar, bağımlılıkları kurar, ComfyUI'yi başlatır |
-| `extra_model_paths.yaml` | ComfyUI'nin standart model klasörlerini `/models` altına yönlendirir |
-| `mshub.yaml` | manifest: bağlar, port, VRAM, arayüz |
+| `Dockerfile` | `python:3.12-slim-trixie` + git, ffmpeg, libgl1, libglib2.0-0; the torch trio; writes the torch versions to `/etc/mshub/constraints.txt` |
+| `requirements-image.txt` | torch 2.11.0, torchvision 0.26.0, torchaudio 2.11.0 — PyTorch's cu130 index |
+| `entrypoint.py` | creates `/venv` (a venv that sees the system packages), installs the dependencies, starts ComfyUI |
+| `extra_model_paths.yaml` | points ComfyUI's standard model folders to `/models` |
+| `mshub.yaml` | manifest: mounts, port, VRAM, interface |
 
-Açılışta `entrypoint.py`:
-1. `ComfyUI/requirements.txt` ve etkin her custom node'un `requirements.txt`'inden (adı `.`
-   ya da `__` ile başlamayan dizinler) bir parmak izi çıkarır;
-2. parmak izi `/venv`'deki damgayla aynıysa kurulumu atlar; değilse `pip install -c
-   constraints.txt -r …` ile kurar. Constraints torch üçlüsünü imajdaki sürümde tutar;
-3. `main.py --listen 0.0.0.0 --port $MSHUB_WORKER_PORT --extra-model-paths-config …` çalıştırır.
+At startup `entrypoint.py`:
+1. computes a fingerprint from `ComfyUI/requirements.txt` and the `requirements.txt` of every
+   enabled custom node (directories whose name does not start with `.` or `__`);
+2. skips the installation if the fingerprint equals the stamp in `/venv`; otherwise installs with
+   `pip install -c constraints.txt -r …`. The constraints keep the torch trio at the versions in
+   the image;
+3. runs `main.py --listen 0.0.0.0 --port $MSHUB_WORKER_PORT --extra-model-paths-config …`.
 
-Kurulum `pip` ile yapılır, `uv` ile değil: `uv pip`, `--system-site-packages` venv'inde sistem
-torch'unu kurulu saymaz ve yeniden indirir.
+Installation uses `pip`, not `uv`: in a `--system-site-packages` venv, `uv pip` does not count the
+system torch as installed and downloads it again.
 
-Konteyner root olarak çalışır: bağlı Windows klasörüne ComfyUI'nin kendi yazdıkları (çıktılar,
-Manager'ın kurduğu node'lar) için sahiplik eşlemesi gerekmez, Docker Desktop bağı zaten
-kullanıcı adına yazar.
+The container runs as root: what ComfyUI itself writes to the mounted Windows folder (outputs,
+nodes installed by Manager) needs no ownership mapping, because the Docker Desktop mount already
+writes on behalf of the user.
 
-## Bağlar
+## Mounts
 
-Üç host yolu `.env`'den gelir ve bu öğe için üçü de gerekir; biri boşsa `mshub ls` comfyui'yi
-"açılamaz" gösterir, platformun geri kalanı çalışır.
+Three host paths come from `.env`, and this entry needs all three; if one is empty, `mshub ls`
+shows comfyui as `blocked` and the rest of the platform keeps working.
 
-| Kaynak | Hedef | Kip | Not |
+| Source | Target | Mode | Note |
 |---|---|---|---|
-| `comfyui_src` (`.env`'de `MSHUB_MOUNT_COMFYUI_SRC`) | `/opt/ComfyUI` | rw | ComfyUI yalnız kendi dosyalarını yazar: `output/`, `input/`, `user/`, `custom_nodes/` |
+| `comfyui_src` (`MSHUB_MOUNT_COMFYUI_SRC` in `.env`) | `/opt/ComfyUI` | rw | ComfyUI writes only its own files: `output/`, `input/`, `user/`, `custom_nodes/` |
 | `comfyui_models` (`MSHUB_MOUNT_COMFYUI_MODELS`) | `/models` | ro | |
-| `comfyui_workflows` (`MSHUB_MOUNT_COMFYUI_WORKFLOWS`) | `/opt/ComfyUI/user/default/workflows/ComfyUI-workflows` | ro | arayüzün iş akışı listesinde `ComfyUI-workflows/` olarak görünür. Docker bağlama noktası olarak Windows'taki `user/default/workflows` altında boş bir `ComfyUI-workflows` klasörü açar |
-| volume `mshub-comfyui-venv` | `/venv` | rw | Linux bağımlılıkları ve pip cache'i; `--clean` siler |
+| `comfyui_workflows` (`MSHUB_MOUNT_COMFYUI_WORKFLOWS`) | `/opt/ComfyUI/user/default/workflows/ComfyUI-workflows` | ro | appears as `ComfyUI-workflows/` in the interface's workflow list. Docker creates an empty `ComfyUI-workflows` folder under `user/default/workflows` on Windows as the mount point |
+| volume `mshub-comfyui-venv` | `/venv` | rw | Linux dependencies and the pip cache; `--clean` deletes it |
 
-Windows klasöründeki `.venv` konteynerde kullanılmaz. ComfyUI klasöründeki Windows
-`extra_model_paths.yaml`'ı (`C:/…` base_path) Linux'ta var olmayan bir yola çözülür ve
-zararsızdır; asıl yönlendirme imajdaki dosyadandır.
+The `.venv` in the Windows folder is not used in the container. The Windows
+`extra_model_paths.yaml` in the ComfyUI folder (`C:/…` base_path) resolves to a path that does not
+exist on Linux and is harmless; the actual redirection comes from the file in the image.
 
-## Ortam değişkenleri
+## Environment variables
 
-Hub, konteyneri oluştururken manifestten verir.
+The hub provides them from the manifest when it creates the container.
 
-| Değişken | Örnek | Açıklama |
+| Variable | Example | Description |
 |---|---|---|
-| `MSHUB_WORKER_PORT` | `8188` | ComfyUI'nin dinlediği port (manifest `port`) |
-| `PYTHONDONTWRITEBYTECODE` | `1` | bağlı klasöre `__pycache__` yazılmaz |
+| `MSHUB_WORKER_PORT` | `8188` | port ComfyUI listens on (manifest `port`) |
+| `PYTHONDONTWRITEBYTECODE` | `1` | no `__pycache__` is written to the mounted folder |
 
-## Uçlar
+## Endpoints
 
-- `GET /` — ComfyUI arayüzü; hub'ın hazır olma yoklaması da buraya
-  ([03-sozlesmeler.md §3](../../mshub-docs/03-sozlesmeler.md)).
+- `GET /` — the ComfyUI interface; the hub's readiness probe also uses it
+  ([03-contracts.md §3](../../mshub-docs/03-contracts.md)).

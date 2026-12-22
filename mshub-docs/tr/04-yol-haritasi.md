@@ -20,6 +20,7 @@
 | 6 | hunyuan3d öğesi | ✅ |
 | 7 | Durum göstergesi + agent skill'i | ✅ |
 | 8 | sam3d öğesi (SAM 3D Objects) | 🟨 |
+| 9 | İngilizce repo, Türkçe seçeneği | ✅ |
 
 Bekleyen işler fazların dışında, sondaki [havuzda](#bekleyen-işler-havuz) durur.
 
@@ -100,7 +101,7 @@ bir öğe worker sözleşmesini gerçekler; hub gerçek bir şeye karşı yazıl
 **Görevler**
 - [x] `mshub-hub`'da manifest pydantic modeli (`mshub_hub/manifest.py`), süre ve
       parametre tipi ayrıştırma. Geçerli ve geçersiz manifestler için birim testleri (mshub-hub).
-- [x] `make schema` modelden `mshub-docs/semalar/manifest.schema.json`'u üretir;
+- [x] `make schema` modelden `mshub-docs/schemas/manifest.schema.json`'u üretir;
       [03-sozlesmeler.md](03-sozlesmeler.md) ona bağlantı verir (mshub-hub, mshub-docs).
 - [x] `echo` öğesi (services/echo):
       - `mshub.yaml` (CPU, `vram_gb: 0`);
@@ -125,7 +126,7 @@ bir öğe worker sözleşmesini gerçekler; hub gerçek bir şeye karşı yazıl
   - alan kuralları ve çapraz denetimler (03 §1'e yazıldı);
   - `load_manifest` (ad = dizin adı), doğrulayıcı `python -m mshub_hub.manifest`.
   - `uv run pytest`: 38 test yeşil (hub, sağlık testi dahil); `ruff` temiz.
-- `make schema` → [semalar/manifest.schema.json](semalar/manifest.schema.json) (19 alan, 6 alt model).
+- `make schema` → [../schemas/manifest.schema.json](../schemas/manifest.schema.json) (19 alan, 6 alt model).
   `make validate-manifests` → `comfyui`, `echo`, `hunyuan3d`, `sam3` dördü de OK.
 - `services/echo`: FastAPI worker + manifest + Dockerfile (root dışı `worker` kullanıcısı).
   - `uv run pytest`: 11 test yeşil, 3 MB'lık dosya yüklemesi dahil.
@@ -258,7 +259,7 @@ doğrulanmış.
   - 03 §5'teki bütün komutlar;
   - `run` bayrakları öğenin manifestinden kurulur; `info`, `run <ad> --help` ve `docs`
     aynı markdown üreticisini kullanır;
-  - argparse'ın kendi metinleri Türkçeye çevrildi.
+  - argparse'ın kendi metinleri Türkçeye çevrildi (Faz 9'da kalktı).
 - 03 §5 netleşti ve genişledi:
   - üzerine yazmama kuralı: zip'teki *herhangi* bir yol varsa alt klasör; kısa kimlik =
     iş kimliğinin son 8 karakteri;
@@ -281,7 +282,7 @@ doğrulanmış.
   - `mshub ls`, `mshub info echo`, `mshub run echo --help` 0 ile çıktı;
   - `mshub run echo --msg hi --file .\bir.jpg` → `result.json` ve `files\bir.jpg`
     o klasörde (3,1 sn); ikinci çalıştırma `echo-tq8dkxsc\` altına yazdı;
-  - `mshub ps` → `echo ready 1m 59s`; boşta süresi (2m) dolunca `çalışan öğe yok`;
+  - `mshub ps` → `echo ready 1m 59s`; boşta süresi (2m) dolunca `no running entries`;
   - `mshub logs echo -f` yeni işin log satırını canlı gösterdi;
   - `docker stop mshub-hub` → `mshub ls` 3 ile çıktı, ipucu `make up`.
 - Kalıntılar: `Pictures`'taki deneme dosyaları silindi; klasör eski haline döndü.
@@ -524,10 +525,10 @@ PC'deki her Claude oturumu bir model işini mshub'la yapar.
 
 **Sonuç:** (2026-12-22) Bitti kriterlerinin ikisi de sağlandı.
 - Canlı hub'da üç renk doğru gerekçeyle görüldü:
-  - hiçbir şey açık değilken dört öğe de `açılabilir`;
-  - sam3 açıkken sam3 `hazır`, hunyuan3d ve comfyui `açılabilir — boştaki sam3 durur`;
-  - comfyui açıkken sam3 ve hunyuan3d `açılamaz — VRAM yok; --evict comfyui uygulamasını
-    durdurur`. Düz `mshub start sam3` o an gerçekten `4` ile döndü.
+  - hiçbir şey açık değilken dört öğe de `startable`;
+  - sam3 açıkken sam3 `ready`, hunyuan3d ve comfyui `startable — stops idle sam3`;
+  - comfyui açıkken sam3 ve hunyuan3d `blocked — no VRAM; --evict stops
+    comfyui`. Düz `mshub start sam3` o an gerçekten `4` ile döndü.
 - Skill denemesi: bu oturumun bağlamını görmeyen bir agent'a yalnız skill'in yolu ve "bu
   görüntüdeki penguenin maskesini çıkar" verildi. `mshub` → `mshub info sam3` →
   `mshub run sam3 … --json` yolunu kendisi izledi; çıkış `0`, soğuk ~29 sn, 1 maske.
@@ -572,6 +573,35 @@ mümkünse mesh `.glb`) bu PC'de üretir.
   Blender'da mesh) açılır; tepe VRAM ve süreler Sonuç'ta.
 - Sığmıyorsa: denenen yollar ve ölçülen tepe VRAM Sonuç'a yazılır, iş gerekçesiyle havuza
   döner.
+
+---
+
+## Faz 9 — İngilizce repo, Türkçe seçeneği
+
+**Eklendi (kullanıcı isteği, 2026-12-22):** repo herkese açık oldu; varsayılan dil İngilizce
+olsun, Türkçesi de sunulsun. Faz 8 ağırlıkları beklerken yapılır.
+
+**Amaç:** Türkçe bilmeyen biri repoyu okuyup kurabilir; Türkçe okuyan da belgeleri kendi
+dilinde bulur.
+
+**Görevler**
+- [x] Belgeler: İngilizcesi `mshub-docs/`, Türkçesi `mshub-docs/tr/`
+      ([karar 0013](kararlar/0013-varsayilan-dil-ingilizce.md)).
+- [x] README'ler: `README.md` İngilizce, `README.tr.md` Türkçe; birbirine bağlantılı.
+- [x] Kod yorumları, testler, CLI ve hub mesajları, manifestler, yapılandırma yorumları,
+      skill ve `CLAUDE.md` İngilizce.
+
+**Bitti sayılma kriteri**
+- Commit mesajları ve Türkçe belgeler dışında repoda Türkçe metin kalmaz (taramayla).
+- Testler, `make validate-manifests` ve belge denetimi temiz; iki dildeki bağlantılar sağlam.
+
+**Sonuç:** (2026-12-22) Bitti kriterlerinin ikisi de sağlandı.
+- Tarama Türkçe belgeler dışında Türkçe metin bulmuyor; iki dildeki bütün bağlantı ve
+  çıpalar sağlam.
+- 196 birim testi geçiyor (öncekiyle aynı sayı), 5 manifest geçerli, şema yeniden üretildi.
+- Kodda yalnız metin değişti; tek istisna, CLI'ın Türkçe argparse tablosunun kalkması.
+- Entegrasyon testleri koşulmadı, imaj yeniden derlenmedi: çalışan hub `make build`'e kadar
+  Türkçe mesaj verir.
 
 ---
 

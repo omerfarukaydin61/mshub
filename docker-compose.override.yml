@@ -1,12 +1,12 @@
-# YEREL GELİŞTİRME override'ı — `docker compose` bunu OTOMATİK birleştirir.
+# LOCAL DEVELOPMENT override: `docker compose` merges it AUTOMATICALLY.
 #
-# Base (docker-compose.yml) image'lardan koşar; bu dosya her servise `build:`
-# ekleyerek kaynaktan (bileşen dizini) derlemeyi açar:
-#   docker compose up -d --build                → buradaki context'lerden build
-#   docker compose -f docker-compose.yml up -d  → bu dosyayı ATLAR, registry'den çeker
+# The base file (docker-compose.yml) runs from images; this one adds `build:` to every service
+# so it is built from source (the component directory):
+#   docker compose up -d --build                → builds from the contexts below
+#   docker compose -f docker-compose.yml up -d  → SKIPS this file, pulls from the registry
 #
-# Yalnız bir servisi kaynaktan, gerisini image'dan istiyorsan:
-#   docker compose build <servis> && docker compose up -d
+# To build a single service from source and take the rest from images:
+#   docker compose build <service> && docker compose up -d
 
 services:
   hub:
@@ -15,9 +15,9 @@ services:
       dockerfile: Dockerfile
       target: runtime
 
-  # Hub'ın entegrasyon testleri — yalnız `--profile test` ile (`make test-integration`).
-  # Öğe değil, test düzeneği: worker'lara konteyner adıyla ancak ${MSHUB_NETWORK} ağından
-  # ulaşılır. Testler repodan (/src) okunur; echo'nun kopyalarını derleyip çalıştırır.
+  # The hub's integration tests, only with `--profile test` (`make test-integration`).
+  # A test rig, not an entry: workers are reachable by container name only from the
+  # ${MSHUB_NETWORK} network. Tests are read from the repo (/src); they build and run copies of echo.
   hub-test:
     profiles: [test]
     image: mshub-hub:test
@@ -26,9 +26,9 @@ services:
       dockerfile: Dockerfile
       target: test
     environment:
-      - MSHUB_NETWORK=${MSHUB_NETWORK:?.env'e ekleyin}
+      - MSHUB_NETWORK=${MSHUB_NETWORK:?add it to .env}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ${MSHUB_SRC_HOST_DIR:?.env'e ekleyin}:/src:ro
+      - ${MSHUB_SRC_HOST_DIR:?add it to .env}:/src:ro
     networks:
       - mshub

@@ -15,7 +15,7 @@ Bileşenlerin konuştuğu her yüzey. Terimler [02-kavramlar.md](02-kavramlar.md
 
 Her öğe dizininin (`services/<ad>/`) kökünde durur. Hub onu `mshub-hub` içindeki bir pydantic
 modeliyle doğrular (`mshub-hub/src/mshub_hub/manifest.py`); o model tek doğruluk kaynağıdır.
-JSON Schema'sı [semalar/manifest.schema.json](semalar/manifest.schema.json)'a `make schema` ile
+JSON Schema'sı [../schemas/manifest.schema.json](../schemas/manifest.schema.json)'a `make schema` ile
 üretilir (elle düzenlenmez); manifestler `make validate-manifests` ile denetlenir. Geçersiz bir manifest
 kataloğu bozmaz: öğe `mshub ls`'te `invalid` durumu ve hatasıyla görünür.
 
@@ -171,7 +171,7 @@ Hata kodları (`code`) ve CLI çıkış kodu (§5):
 mshub                                    durum tablosu (ls) + komut ipucu; yardım: mshub --help
 mshub ls [--tag T]                       katalog tablosu: renkli durum + gerekçe, VRAM satırı
 mshub info <ad>                          tam yardım (manifestten) + ağırlık durumu
-mshub run <ad> [--<param> D …] [--out DİZİN] [--keep SÜRE] [--evict] [--wait] [--json]
+mshub run <ad> [--<param> VALUE …] [--out DIR] [--keep DURATION] [--evict] [--wait] [--json]
 mshub run <ad> --help                    öğenin parametreleri bayrak olarak
 mshub open <ad> [--keep SÜRE] [--evict] [--wait] [--no-browser]
 mshub start <ad> [--keep SÜRE] [--evict] [--wait]
@@ -182,8 +182,8 @@ mshub build <ad> [--clean]
 mshub docs [--out DOSYA]                 bütün katalog tek markdown yardım belgesi (vars. stdout)
 ```
 
-- Durum noktası hub'ın `availability`'sidir: yeşil `hazır`, turuncu `açılabilir`, kırmızı
-  `açılamaz`; gerekçe yanında. `info` ve `docs` aynı etiketi `durum:` satırında yazar.
+- Durum noktası hub'ın `availability`'sidir: yeşil `ready`, turuncu `startable`, kırmızı
+  `blocked`; gerekçe yanında. `info` ve `docs` aynı etiketi `status:` satırında yazar.
 - Hub adresi host'taki `MSHUB_URL` kullanıcı env'inden gelir; varsayılanı yoktur, tanımlı
   değilse CLI `2` ile çıkar ve nasıl tanımlanacağını yazar.
 - `run` bayrakları parametre tiplerinden kurulur: `bool` → `--<ad>` / `--no-<ad>`; `enum` →

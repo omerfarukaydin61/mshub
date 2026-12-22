@@ -1,62 +1,65 @@
 # mshub-hub
 
-Katalog, derleme, yaşam döngüsü, GPU hakemliği, işler ve boşta toplama. Docker'la
-konuşan tek süreç. Mimari ve sözleşmeler: [../mshub-docs/01-mimari.md](../mshub-docs/01-mimari.md),
-[../mshub-docs/03-sozlesmeler.md](../mshub-docs/03-sozlesmeler.md).
+English · [Türkçe](README.tr.md)
 
-Dil / çatı: Python 3.12, FastAPI, docker SDK, httpx2, pydantic (`uv`). Öğe imajlarını
-imajdaki docker CLI + buildx derler (BuildKit).
+Catalog, builds, lifecycle, GPU arbitration, jobs and idle reaping. The only process that
+talks to Docker. Architecture and contracts: [../mshub-docs/01-architecture.md](../mshub-docs/01-architecture.md),
+[../mshub-docs/03-contracts.md](../mshub-docs/03-contracts.md).
 
-## Modüller (`src/mshub_hub/`)
+Language / framework: Python 3.12, FastAPI, docker SDK, httpx2, pydantic (`uv`). Entry images are
+built by the docker CLI + buildx inside the image (BuildKit).
 
-| Modül | İş |
+## Modules (`src/mshub_hub/`)
+
+| Module | Role |
 |---|---|
-| `config.py` | env → `Settings`; eksik ya da hatalı env açılışı durdurur |
-| `manifest.py`, `schema.py` | manifest modeli, doğrulayıcı, JSON Schema |
-| `catalog.py` | `services/*/mshub.yaml` keşfi (mtime ile yeniden yükleme), ağırlık varlığı |
-| `docker_backend.py` | Docker'a tek kapı: derleme (CLI), çalıştırma, loglar, volume'lar |
-| `supervisor.py` | öğe durumu ve erişilebilirliği (kararlar/0011), başlatma + sağlık, VRAM hakemi ve LRU tahliye, boşta toplama, sahiplenme |
-| `jobs.py`, `params.py` | iş kuyruğu (öğe başına FIFO), worker'a iletme, sonuç saklama, parametre doğrulama |
-| `app.py` | HTTP API'si (03 §4) |
+| `config.py` | env → `Settings`; a missing or invalid env variable stops startup |
+| `manifest.py`, `schema.py` | manifest model, validator, JSON Schema |
+| `catalog.py` | discovery of `services/*/mshub.yaml` (reload by mtime), weights presence |
+| `docker_backend.py` | the single gateway to Docker: builds (CLI), running, logs, volumes |
+| `supervisor.py` | entry state and availability (decisions/0011), start + health, VRAM arbiter and LRU eviction, idle reaping, adoption |
+| `jobs.py`, `params.py` | job queue (FIFO per entry), forwarding to the worker, result storage, parameter validation |
+| `app.py` | HTTP API (03 §4) |
 
-## Çalıştırma
+## Running
 
 ```bash
 uv sync
-uv run pytest                # birim testleri (sahte Docker ve worker'larla)
-make -C .. test-integration  # gerçek Docker'a karşı entegrasyon testleri (konteynerde)
-make -C .. build             # şemsiyeden: imajı derle + compose ile ayağa kaldır
+uv run pytest                # unit tests (with fake Docker and workers)
+make -C .. test-integration  # integration tests against real Docker (in a container)
+make -C .. build             # from the umbrella: build the image + bring it up with compose
 curl 127.0.0.1:7700/healthz
 ```
 
-Entegrasyon testleri `tests/integration/` altında, `integration` işaretiyle durur ve
-`uv run pytest`'te atlanır. Compose'un `hub-test` servisi (`--profile test`) onları
-`mshub` ağında, Docker soketi bağlı bir konteynerde koşar; `services/echo`'nun
-`itest-*` kopyalarını derleyip çalıştırır ve sonunda siler.
+The integration tests live in `tests/integration/` with the `integration` marker and are
+skipped by `uv run pytest`. The compose service `hub-test` (`--profile test`) runs them on the
+`mshub` network in a container with the Docker socket mounted; it builds and runs `itest-*`
+copies of `services/echo` and deletes them at the end.
 
-## Ortam değişkenleri
+## Environment variables
 
-Hepsi `docker-compose.yml`'den gelir; varsayılan yoktur, eksikse hub açılmaz. Boş bir
-`MSHUB_MOUNT_*` tanımsız sayılır: onu isteyen öğe `blocked` olur.
+All of them come from `docker-compose.yml`; there are no defaults, and the hub does not start if
+one is missing. An empty `MSHUB_MOUNT_*` counts as not set: an entry that needs it becomes
+`blocked`.
 
-| Değişken | Örnek | Açıklama |
+| Variable | Example | Description |
 |---|---|---|
-| `MSHUB_HUB_PORT` | `7700` | dinleme portu (konteyner = host, yalnız 127.0.0.1) |
-| `MSHUB_JOBS_DIR` | `/app/jobs` | iş dizinleri (`job.json`, girdiler, `result.zip`); hub yazar |
-| `MSHUB_SRC_DIR` | `/src` | repo kökü, salt-okur: manifestler + öğe derleme bağlamları |
-| `MSHUB_HF_CACHE_DIR` | `/hf/hub` | HF hub cache, salt-okur: ağırlık varlık denetimi |
-| `MSHUB_JOB_RETENTION` | `24h` | bitmiş işlerin saklanma süresi (`never` = silinmez) |
-| `MSHUB_VRAM_BUDGET_GB` | `15` | hub'ın dağıtabileceği GPU belleği (GB) |
-| `MSHUB_REAP_INTERVAL` | `30s` | boşta toplayıcının ve saklama temizliğinin çalışma aralığı |
-| `MSHUB_NETWORK` | `mshub` | hub ve öğelerin docker ağı |
-| `MSHUB_MOUNT_<AD>` | `MSHUB_MOUNT_HF_CACHE=C:/Users/<kullanici>/.cache/huggingface/hub` | manifestteki `name: <ad>` bağlamasının host yolu; Docker'a bind kaynağı olarak gider |
+| `MSHUB_HUB_PORT` | `7700` | listening port (container = host, 127.0.0.1 only) |
+| `MSHUB_JOBS_DIR` | `/app/jobs` | job directories (`job.json`, inputs, `result.zip`); written by the hub |
+| `MSHUB_SRC_DIR` | `/src` | repo root, read-only: manifests + entry build contexts |
+| `MSHUB_HF_CACHE_DIR` | `/hf/hub` | HF hub cache, read-only: weights presence check |
+| `MSHUB_JOB_RETENTION` | `24h` | how long finished jobs are kept (`never` = not deleted) |
+| `MSHUB_VRAM_BUDGET_GB` | `15` | GPU memory the hub can hand out (GB) |
+| `MSHUB_REAP_INTERVAL` | `30s` | interval of the idle reaper and the retention cleanup |
+| `MSHUB_NETWORK` | `mshub` | docker network of the hub and the entries |
+| `MSHUB_MOUNT_<NAME>` | `MSHUB_MOUNT_HF_CACHE=C:/Users/<user>/.cache/huggingface/hub` | host path of the manifest mount `name: <name>`; passed to Docker as the bind source |
 
-Compose bugün dört bağlama verir: `MSHUB_MOUNT_HF_CACHE`, `MSHUB_MOUNT_COMFYUI_SRC`,
-`MSHUB_MOUNT_COMFYUI_MODELS`, `MSHUB_MOUNT_COMFYUI_WORKFLOWS`; ComfyUI'ninkiler `.env`'de boş
-kalabilir. Hub `MSHUB_MOUNT_` önekli her env'i okur; yeni bir bağlama `.env.example` +
-`docker-compose.yml`'e eklenir, hub kodu değişmez.
+Compose currently provides four mounts: `MSHUB_MOUNT_HF_CACHE`, `MSHUB_MOUNT_COMFYUI_SRC`,
+`MSHUB_MOUNT_COMFYUI_MODELS`, `MSHUB_MOUNT_COMFYUI_WORKFLOWS`; the ComfyUI ones may stay empty in
+`.env`. The hub reads every env variable with the `MSHUB_MOUNT_` prefix; a new mount is added to
+`.env.example` + `docker-compose.yml`, and the hub code does not change.
 
-## Uçlar
+## Endpoints
 
-[03-sozlesmeler.md §4](../mshub-docs/03-sozlesmeler.md#4-hub-http-apisi-cli--hub); canlı
+[03-contracts.md §4](../mshub-docs/03-contracts.md#4-hub-http-api-cli--hub); live
 OpenAPI: `http://127.0.0.1:7700/docs`.

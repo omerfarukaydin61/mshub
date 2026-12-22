@@ -1,47 +1,48 @@
 ---
 name: mshub
-description: Bu PC'deki yerel ML modellerini Docker'da çalıştıran `mshub` CLI'ı. Bir dosya üzerinde model işi istendiğinde kullan (görüntü segmentasyonu / maske, görüntüden 3B mesh, ComfyUI iş akışı ve katalogdaki diğerleri) ya da kullanıcı mshub'dan, hub'dan, "yerel model"den söz ettiğinde.
+description: The `mshub` CLI, which runs the local ML models on this machine in Docker. Use it when a model job on a file is requested (image segmentation / masks, a 3D mesh from an image, a ComfyUI workflow and the others in the catalog) or when the user mentions mshub, the hub or a "local model".
 ---
 
 # mshub
 
-`mshub` her klasörden çalışır. Hub `MSHUB_URL`'de (kullanıcı env'i, tanımlı) modeli istek
-gelince açar, GPU'ya yükler, işi yapar, sonucu bulunulan klasöre yazar. Katalog büyür:
-hangi modelin olduğunu ve bayraklarını her zaman CLI'dan öğren.
+`mshub` works from any folder. The hub at `MSHUB_URL` (user env, already set) starts the model
+when a request arrives, loads it onto the GPU, does the job and writes the result to the current
+folder. The catalog grows: always learn which models exist, and their flags, from the CLI.
 
-## Akış
+## Workflow
 
-1. **`mshub`** → durum tablosu. Durum sütunundaki etiket, düz bir çağrının şu an ne
-   yapacağıdır (terminalde renkli; boruda yalnız etiket görünür, kararı etikete göre ver):
-   - **hazır**: açık, iş hemen işlenir.
-   - **açılabilir**: soğuk başlar; büyük modellerde ilk iş dakikalar sürer. Gerekçe
-     ("boştaki sam3 durur") başka bir modelin kapanacağını söyler; bu normaldir.
-   - **açılamaz**: gerekçeyi kullanıcıya aktar ve orada dur. Ağırlık indirmek ve `--evict`
-     ile kullanıcının açık uygulamasını kapatmak kullanıcının kararıdır.
-2. **Model seç:** `mshub docs` bütün kataloğu (açıklamalar, etiketler, parametreler)
-   tek markdown'da verir; `mshub info <ad>` tek öğeyi. İşe uyan modeli açıklama ve
-   etiketlerden seç; parametre dilini (ör. İngilizce istem) yardım söyler.
-3. **`mshub run <ad> --<param> DEĞER … --out <dizin> --json`**
-   - Dosya parametresine yol verilir; CLI yükler. `--out` yoksa açılır.
-   - Soğuk başlangıçta komuta zaman aşımı koyma; uzun sürecekse arka planda çalıştır.
-   - stderr'e her durum değişiminde bir satır gelir (`sam3: starting — …`); stdout'a
-     `--json` sonucu: `{"job": …, "out": <klasör>, "files": [<dosyalar>]}`. Yollar mutlak
-     ve `/` ayraçlıdır, her dizinden okunur.
-   - Sonuç eski dosyaların üzerine yazılmaz: çakışırsa `<out>/<ad>-<kısa-kimlik>/` altına
-     açılır. Dosyaları `files`'tan oku.
-4. **Çıkış kodu** sonucu söyler:
+1. **`mshub`** → status table. The label in the Status column says what a plain call would do
+   right now (colored in a terminal; in a pipe only the label is visible, so decide by the label):
+   - **ready**: running, the job is processed at once.
+   - **startable**: starts cold; with large models the first job takes minutes. The reason
+     ("stops idle sam3") says that another model will be shut down; this is normal.
+   - **blocked**: pass the reason on to the user and stop there. Downloading weights, and closing
+     the user's open app with `--evict`, are the user's decisions.
+2. **Pick a model:** `mshub docs` gives the whole catalog (descriptions, tags, parameters) as one
+   markdown document; `mshub info <name>` gives a single entry. Choose the model that fits the
+   job from the descriptions and tags; the help states the parameter language (e.g. an English
+   prompt).
+3. **`mshub run <name> --<param> VALUE … --out <dir> --json`**
+   - Give file parameters a path; the CLI uploads the file. `--out` is created if missing.
+   - Do not put a timeout on the command for a cold start; if it will take long, run it in the
+     background.
+   - stderr gets one line per state change (`sam3: starting — …`); stdout gets the `--json`
+     result: `{"job": …, "out": <folder>, "files": [<files>]}`. Paths are absolute and
+     `/`-separated, readable from any directory.
+   - The result never overwrites old files: on a conflict it is extracted under
+     `<out>/<name>-<short-id>/`. Read the files from `files`.
+4. **The exit code** tells the outcome:
 
-   | Kod | Anlamı | Ne yap |
+   | Code | Meaning | What to do |
    |---|---|---|
-   | 0 | tamam | `files`'ı kullan |
-   | 2 | bayrak / parametre hatası | `mshub run <ad> --help`'e bak, düzelt |
-   | 3 | hub'a ulaşılamıyor | kullanıcıya söyle (hub `mshub-platform`'da `make up` ile açılır) |
-   | 4 | kabul: ağırlık, VRAM ya da bağlama yok | hatanın ipucunu kullanıcıya aktar |
-   | 5 | iş başarısız | mesajı oku; gerekirse `mshub logs <ad>` |
+   | 0 | done | use `files` |
+   | 2 | flag / parameter error | check `mshub run <name> --help`, fix it |
+   | 3 | cannot reach the hub | tell the user (the hub is started with `make up` in `mshub-platform`) |
+   | 4 | admission: weights, VRAM or a mount missing | pass the error's hint on to the user |
+   | 5 | job failed | read the message; if needed `mshub logs <name>` |
 
-## Kullanıcıya bırakılanlar
+## Left to the user
 
-`mshub build`, `mshub stop`, `--evict` ve `comfyui`'yi açıp kapatmak kullanıcının açık
-işlerini etkiler: bunları yalnız kullanıcı isteyince çalıştır. Hub, mshub dışında GPU
-kullanan programları (oyunlar, Windows'taki uygulamalar) görmez; yeşil ya da turuncu bir
-öğe bu yüzden yine de yavaş çalışabilir.
+`mshub build`, `mshub stop`, `--evict`, and starting or stopping `comfyui` affect the user's
+open work: run these only when the user asks. The hub does not see programs that use the GPU
+outside mshub (games, Windows applications), so a green or orange entry can still run slowly.

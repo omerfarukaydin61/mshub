@@ -1,7 +1,7 @@
-# services/sam3 — build context: bu dizin. torch 2.10.0+cu128 + sam3 (karar 0009).
-# Ortak 2.16/cu132 tabanı kullanılmaz: sam3, torch 2.16'da kaldırılan torch.jit.script'i kullanır.
+# services/sam3 — build context: this directory. torch 2.10.0+cu128 + sam3 (decision 0009).
+# The shared 2.16/cu132 base is not used: sam3 uses torch.jit.script, removed in torch 2.16.
 
-# 1) Bağımlılıklar: sam3 bir git kaynağı, uv'nin git'e ihtiyacı var (yalnız bu aşamada).
+# 1) Dependencies: sam3 is a git source, so uv needs git (only in this stage).
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim AS build
 
 RUN apt-get update \
@@ -24,7 +24,7 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked
 
-# 2) Çalışma: aynı Python tabanı, git yok.
+# 2) Runtime: same Python base, no git.
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -36,7 +36,7 @@ ENV PYTHONUNBUFFERED=1 \
 COPY --from=build /app /app
 WORKDIR /app
 
-# Yalnız /tmp'ye yazar; ağırlıklar salt-okur bağlı HF cache'ten: root dışı kullanıcı.
+# Writes only to /tmp; weights come from the read-only mounted HF cache: non-root user.
 RUN useradd --system --uid 999 --no-create-home worker
 USER worker
 

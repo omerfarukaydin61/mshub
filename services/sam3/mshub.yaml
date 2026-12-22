@@ -1,25 +1,25 @@
-# mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1
-# Ağırlık ve istem seçimi: mshub-docs/kararlar/0009-sam3-1-goruntu-yolu.md
+# mshub entry manifest — format: mshub-docs/03-contracts.md §1
+# Choice of weights and prompts: mshub-docs/decisions/0009-sam3-1-image-path.md
 name: sam3
 kind: model
 version: 0.1.0
-title: SAM 3.1 — istemle kavram segmentasyonu
-summary: Bir kavramın görüntüdeki her örneğini metin ya da örnek kutu istemiyle ayırır.
+title: SAM 3.1 — prompt-driven concept segmentation
+summary: Segments every instance of a concept in an image from a text or example box prompt.
 description: |
-  Meta'nın Segment Anything Model 3.1'i (resmi `sam3` paketinin görüntü yolu). Metin
-  istemiyle ("car", "yellow school bus") kavramın görüntüdeki **bütün** örneklerini bulur
-  ve maskeler.
+  Meta's Segment Anything Model 3.1 (the image path of the official `sam3` package). With a
+  text prompt ("car", "yellow school bus") it finds and masks **all** instances of the
+  concept in the image.
 
-  Kutu istemi bir *örnektir*: "bu kutudakine benzeyen her şey". `--box` örnekleri,
-  `--exclude` istenmeyen örnekleri gösterir; ikisi de birden çok kutu alabilir
-  (x1,y1,x2,y2 dörtlüleri art arda). Metin ve kutular birlikte verilebilir. Nokta istemi
-  ve "yalnız bu tek nesne" segmentasyonu yoktur.
+  A box prompt is an *example*: "everything that looks like what is in this box". `--box`
+  gives examples, `--exclude` gives examples of what is not wanted; both take several boxes
+  (consecutive groups of x1,y1,x2,y2). Text and boxes can be combined. There is no point
+  prompt and no "only this one object" segmentation.
 
-  Çıktılar: örnek başına maske PNG'si, maskelerin ve kutuların bindirildiği önizleme,
-  kutu/skor/alan bilgisini taşıyan result.json. Örnekler skora göre azalan sıradadır.
+  Outputs: a mask PNG per instance, a preview with the masks and boxes overlaid, and a
+  result.json with box/score/area. Instances are ordered by descending score.
 
-  Ağırlıklar: Hugging Face'te erişimi kısıtlı repo; önce lisansı kabul edin, sonra
-  `mshub info sam3`'ün gösterdiği `hf download` komutunu çalıştırın.
+  Weights: a gated repo on Hugging Face; accept the license first, then run the
+  `hf download` command that `mshub info sam3` shows.
 tags: [segmentation, image]
 
 gpu: true
@@ -47,35 +47,35 @@ params:
   - name: image
     type: file
     required: true
-    help: Girdi görüntüsü (jpg, png, webp); EXIF yönü uygulanır
+    help: Input image (jpg, png, webp); the EXIF orientation is applied
   - name: prompt
     type: string
-    help: Ayrılacak kavram (İngilizce), ör. "car", "yellow school bus"
+    help: Concept to segment (in English), e.g. "car", "yellow school bus"
   - name: box
     type: floats
-    help: Örnek kutu(lar), piksel x1,y1,x2,y2; kutudakine benzeyen bütün nesneler bulunur
+    help: Example box(es), pixels x1,y1,x2,y2; finds all objects that look like the one in the box
   - name: exclude
     type: floats
-    help: İstenmeyen örnek kutu(lar), piksel x1,y1,x2,y2; bunlara benzeyenler atılır
+    help: Box(es) with unwanted examples, pixels x1,y1,x2,y2; objects that look like them are dropped
   - name: threshold
     type: float
     default: 0.5
-    help: En düşük örnek skoru (0–1); altındaki örnekler atılır
+    help: Minimum instance score (0–1); instances below it are dropped
 
 outputs:
   - path: result.json
-    help: 'Örnekler (skora göre azalan): id, skor, kutu, alan, maske dosyası'
+    help: 'Instances (descending score): id, score, box, area, mask file'
   - path: masks/*.png
-    help: Örnek başına ikili maske (beyaz = nesne), adı result.json'daki id
+    help: Binary mask per instance (white = object), named after the id in result.json
   - path: overlay.png
-    help: Maskelerin, kutuların ve id/skor etiketlerinin bindirildiği önizleme
+    help: Preview with masks, boxes and id/score labels overlaid
 
 examples:
   - cmd: mshub run sam3 --image street.jpg --prompt "car"
-    help: Görüntüdeki bütün arabalar
+    help: All cars in the image
   - cmd: mshub run sam3 --image shelf.jpg --box 120,80,260,300
-    help: Kutudaki ürüne benzeyen bütün ürünler
+    help: All products that look like the one in the box
   - cmd: mshub run sam3 --image street.jpg --prompt "person" --exclude 40,60,120,300
-    help: İnsanlar, kutudakine benzeyenler hariç
-  - cmd: mshub run sam3 --image street.jpg --prompt "person" --threshold 0.7 --out ./maskeler
-    help: Yalnız emin olunan insanlar, ayrı klasöre
+    help: People, except those that look like the one in the box
+  - cmd: mshub run sam3 --image street.jpg --prompt "person" --threshold 0.7 --out ./masks
+    help: Only high-confidence people, into a separate folder

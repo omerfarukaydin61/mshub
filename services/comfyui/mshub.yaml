@@ -1,30 +1,31 @@
-# mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1
-# Karar: kararlar/0008. Süreler ve VRAM Faz 5'te ölçüldü (04-yol-haritasi.md).
+# mshub entry manifest — format: mshub-docs/03-contracts.md §1
+# Decision: decisions/0008. Times and VRAM were measured in Phase 5 (04-roadmap.md).
 name: comfyui
 kind: app
 version: 0.1.0
-title: ComfyUI — düğüm tabanlı görüntü/video iş akışları
-summary: Bilgisayardaki mevcut ComfyUI kurulumunu modelleri ve custom node'larıyla açar.
+title: ComfyUI — node-based image/video workflows
+summary: Opens the existing ComfyUI installation on this machine with its models and custom nodes.
 description: |
-  Kullanıcının mevcut ComfyUI klasörü (kod, custom node'lar, çıktılar) okuma-yazma,
-  modeller ve iş akışları klasörleri salt-okur bağlanır; imaj yalnız CUDA/PyTorch çalışma
-  ortamını verir (torch 2.11.0+cu130). Python bağımlılıkları kalıcı bir volume'da tutulur
-  ve yalnız requirements değişince yeniden kurulur: ilk açılış ~3 dk, sonrakiler ~20 sn.
-  Bir node ekledikten sonraki açılış da bu yüzden yavaş olabilir.
+  The user's existing ComfyUI folder (code, custom nodes, outputs) is mounted read-write, the
+  models and workflows folders read-only; the image only provides the CUDA/PyTorch runtime
+  (torch 2.11.0+cu130). Python dependencies are kept in a persistent volume and reinstalled
+  only when the requirements change: the first start takes ~3 min, later ones ~20 s. For the
+  same reason the start after adding a node can be slow.
 
-  İş akışları klasörü arayüzün iş akışı listesinde `ComfyUI-workflows/` altında görünür;
-  orası salt-okurdur, yeni iş akışları listenin köküne kaydedilir.
+  The workflows folder appears under `ComfyUI-workflows/` in the interface's workflow list;
+  it is read-only, new workflows are saved to the root of the list.
 
-  Arayüz: http://127.0.0.1:8188 — `mshub open comfyui` tarayıcıda açar, `mshub stop comfyui`
-  kapatır. Uygulamalar boşta kendiliğinden kapanmaz.
+  Interface: http://127.0.0.1:8188 — `mshub open comfyui` opens it in the browser,
+  `mshub stop comfyui` shuts it down. Apps do not stop on their own when idle.
 
-  Bağımlılıklar bozulursa: `mshub build comfyui --clean` (volume silinip yeniden kurulur).
+  If the dependencies break: `mshub build comfyui --clean` (the volume is deleted and
+  reinstalled).
 tags: [image, video, workflow, ui]
 
 gpu: true
-vram_gb: 14                # Wan 2.2 Animate 14B fp8 iş akışı; ComfyUI boşta ~0,3 GB tutar
+vram_gb: 14                # Wan 2.2 Animate 14B fp8 workflow; idle ComfyUI holds ~0.3 GB
 port: 8188
-startup_timeout: 15m       # ilk açılış (pip kurulumu) ölçüldü: ~3 dk; yavaş ağa pay
+startup_timeout: 15m       # first start (pip install) measured: ~3 min; margin for a slow network
 
 mounts:
   - name: comfyui_src
@@ -49,6 +50,6 @@ ui:
 
 examples:
   - cmd: mshub open comfyui
-    help: Arayüzü tarayıcıda aç
+    help: Open the interface in the browser
   - cmd: mshub open comfyui --evict
-    help: VRAM'i tutan boştaki modelleri durdurup aç
+    help: Stop the idle models holding VRAM, then open

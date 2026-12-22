@@ -1,4 +1,4 @@
-"""Giriş noktası: `python -m mshub_echo` — yapılandırma env'den, eksikse hemen hata."""
+"""Entry point: `python -m mshub_echo`; configuration from env, missing values fail at once."""
 
 import os
 import sys
@@ -11,7 +11,7 @@ from mshub_echo.app import create_app, parse_duration
 def require(name: str) -> str:
     value = os.environ.get(name)
     if not value:
-        sys.exit(f"{name} tanımlı değil (hub manifestten verir)")
+        sys.exit(f"{name} is not set (the hub provides it from the manifest)")
     return value
 
 

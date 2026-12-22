@@ -1,11 +1,11 @@
 [project]
 name = "mshub-hunyuan3d"
 version = "0.1.0"
-description = "mshub hunyuan3d öğesi: görüntüden 3B mesh (şekil Hunyuan3D-2.1, doku Hunyuan3D-2.0)"
+description = "mshub hunyuan3d entry: 3D mesh from an image (shape Hunyuan3D-2.1, texture Hunyuan3D-2.0)"
 requires-python = ">=3.12,<3.13"
-# Model bağımlılıkları yalnız Linux'ta (konteyner). Host'ta (Windows) yalnız sözleşme
-# katmanı kurulur; birim testleri taklit üreticiyle koşar. Upstream kod (hy3dshape) paket
-# değildir; Dockerfile onu sabit commit'ten imaja koyar (karar 0010).
+# Model dependencies only on Linux (the container). On the host (Windows) only the contract
+# layer is installed; unit tests run with a fake generator. The upstream code (hy3dshape) is
+# not a package; the Dockerfile puts it into the image from a pinned commit (decision 0010).
 dependencies = [
     "fastapi>=0.168.3",
     "pillow>=12.0.0",
@@ -13,9 +13,9 @@ dependencies = [
     "uvicorn[standard]>=0.58.0",
     "torch==2.11.0 ; sys_platform == 'linux'",
     "torchvision==0.26.0 ; sys_platform == 'linux'",
-    # hy3dshape'in çıkarım yolunun içe aktardıkları
+    # imported by hy3dshape's inference path
     "diffusers ; sys_platform == 'linux'",
-    # 5.x DINOv2 katman adlarını değiştirdi; 2.1 checkpoint'i eski adlarla kayıtlı
+    # 5.x renamed the DINOv2 layers; the 2.1 checkpoint is saved with the old names
     "transformers>=4.46,<5 ; sys_platform == 'linux'",
     "accelerate ; sys_platform == 'linux'",
     "einops ; sys_platform == 'linux'",
@@ -29,10 +29,10 @@ dependencies = [
     "opencv-python-headless ; sys_platform == 'linux'",
     "tqdm ; sys_platform == 'linux'",
     "huggingface-hub ; sys_platform == 'linux'",
-    # hy3dgen.texgen (doku, 2.0): UV açma ve custom_rasterizer'ın GLB okuyucusu
+    # hy3dgen.texgen (texture, 2.0): UV unwrapping and custom_rasterizer's GLB reader
     "xatlas ; sys_platform == 'linux'",
     "pygltflib ; sys_platform == 'linux'",
-    # arka plan silme; model imajda (Dockerfile), çalışırken indirmez
+    # background removal; the model is in the image (Dockerfile), no download at runtime
     "rembg[cpu] ; sys_platform == 'linux'",
 ]
 

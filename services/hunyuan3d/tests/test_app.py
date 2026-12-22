@@ -13,7 +13,7 @@ from mshub_hunyuan3d.core import Query, Shape, clear_faint_alpha
 
 
 class FakeGenerator:
-    """Sabit bir mesh baytı döner; aldığı ayarları ve arka plan kararını kaydeder."""
+    """Returns fixed mesh bytes; records the settings and the background decision it receives."""
 
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
@@ -38,7 +38,7 @@ def wait_ready(client: TestClient) -> None:
         if client.get("/healthz").status_code == 200:
             return
         time.sleep(0.01)
-    raise AssertionError("model hazır olmadı")
+    raise AssertionError("model did not become ready")
 
 
 @pytest.fixture
@@ -106,7 +106,7 @@ def test_load_error_calls_handler():
     done = threading.Event()
 
     def broken():
-        raise FileNotFoundError("model.fp16.ckpt yok")
+        raise FileNotFoundError("model.fp16.ckpt missing")
 
     def on_error(exc: BaseException) -> None:
         seen.append(exc)
@@ -119,7 +119,7 @@ def test_load_error_calls_handler():
 
 
 def test_defaults_produce_glb_zip(client, fake):
-    r = infer(client, {}, name="kupa.jpg")
+    r = infer(client, {}, name="mug.jpg")
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/zip"
     files = unzip(r.content)
@@ -127,7 +127,7 @@ def test_defaults_produce_glb_zip(client, fake):
     assert files["mesh.glb"] == b"mesh-glb"
     result = json.loads(files["result.json"])
     assert result["outputs"] == ["result.json", "mesh.glb", "input.png"]
-    assert result["image"] == {"filename": "kupa.jpg", "width": 40, "height": 20}
+    assert result["image"] == {"filename": "mug.jpg", "width": 40, "height": 20}
     assert (result["steps"], result["guidance"], result["octree_resolution"]) == (50, 7.5, 256)
     assert (result["seed"], result["format"], result["texture"]) == (1234, "glb", False)
     assert (result["faces"], result["vertices"]) == (12, 8)
@@ -187,7 +187,7 @@ def test_clear_faint_alpha_zeroes_only_near_invisible_pixels():
     cleared = clear_faint_alpha(image)
     assert [cleared.getpixel((x, 0))[3] for x in range(4)] == [0, 0, 9, 255]
     assert cleared.getpixel((3, 0)) == (200, 100, 50, 255)
-    assert image.getpixel((0, 0))[3] == 3  # girdi değişmez
+    assert image.getpixel((0, 0))[3] == 3  # the input is unchanged
 
 
 def test_remove_bg_false_skips_removal(client, fake):
@@ -205,13 +205,13 @@ def test_exif_orientation_applied(client, fake):
 @pytest.mark.parametrize(
     ("params", "fragment"),
     [
-        ({"steps": 0}, "'steps' 1–100"),
-        ({"steps": 101}, "'steps' 1–100"),
-        ({"steps": 2.5}, "'steps' tam sayı"),
-        ({"steps": True}, "'steps' tam sayı"),
-        ({"octree_resolution": 32}, "'octree_resolution' 64–512"),
-        ({"guidance": 25}, "'guidance' 0–20"),
-        ({"guidance": "x"}, "'guidance' sayı"),
+        ({"steps": 0}, "'steps' must be in the range 1–100"),
+        ({"steps": 101}, "'steps' must be in the range 1–100"),
+        ({"steps": 2.5}, "'steps' must be an integer"),
+        ({"steps": True}, "'steps' must be an integer"),
+        ({"octree_resolution": 32}, "'octree_resolution' must be in the range 64–512"),
+        ({"guidance": 25}, "'guidance' must be in the range 0–20"),
+        ({"guidance": "x"}, "'guidance' must be a number"),
         ({"seed": -1}, "'seed'"),
         ({"format": "stl"}, "'format'"),
         ({"remove_bg": "yes"}, "'remove_bg'"),
@@ -229,7 +229,7 @@ def test_bad_params_400(client, fake, params, fragment):
 def test_unreadable_image_400(client):
     r = infer(client, {}, image=b"not an image")
     assert r.status_code == 400
-    assert "görüntü okunamadı" in r.json()["error"]
+    assert "cannot read image" in r.json()["error"]
 
 
 def test_missing_parts_400(client):
@@ -239,7 +239,7 @@ def test_missing_parts_400(client):
     r = client.post("/api/infer", files=files)
     assert r.status_code == 400 and "'params'" in r.json()["error"]
     r = client.post("/api/infer", data={"params": "[1]"}, files=files)
-    assert r.status_code == 400 and "nesnesi" in r.json()["error"]
+    assert r.status_code == 400 and "JSON object" in r.json()["error"]
 
 
 def test_generator_failure_500_and_worker_stays_up():

@@ -1,11 +1,12 @@
-"""Docker katmanı. Hub'ın Docker'la konuşan tek yeri — mshub-docs/03-sozlesmeler.md §6.
+"""Docker layer. The only place in the hub that talks to Docker — mshub-docs/03-contracts.md §6.
 
-Çalıştırma, listeleme, loglar ve volume'lar docker SDK ile. Derleme `docker build` CLI'ıyla
-(BuildKit): öğe Dockerfile'ları `RUN --mount=type=cache` kullanır, SDK'nın eski derleyicisi
-bunu desteklemez. CLI ve buildx eklentisi hub imajına `docker:<sürüm>-cli`'dan kopyalanır.
+Running, listing, logs and volumes use the docker SDK. Builds use the `docker build` CLI
+(BuildKit): entry Dockerfiles use `RUN --mount=type=cache`, which the SDK's old builder does
+not support. The CLI and the buildx plugin are copied into the hub image from
+`docker:<version>-cli`.
 
-Metotlar eşzamanlıdır (bloklar); supervisor onları `asyncio.to_thread` ile çağırır.
-Birim testleri aynı arayüzü sahte bir sınıfla gerçekler.
+The methods are synchronous (they block); the supervisor calls them with `asyncio.to_thread`.
+Unit tests implement the same interface with a fake class.
 """
 
 from __future__ import annotations
@@ -31,12 +32,12 @@ log = logging.getLogger(__name__)
 
 
 class BuildError(Exception):
-    """Derleme başarısız; mesaj derleme çıktısının son satırlarıdır."""
+    """The build failed; the message is the last lines of the build output."""
 
 
 @dataclass(frozen=True)
 class BindMount:
-    source: str  # host yolu ya da volume adı
+    source: str  # host path or volume name
     target: str
     read_only: bool
     volume: bool
@@ -51,7 +52,7 @@ class RunSpec:
     env: dict[str, str]
     mounts: list[BindMount] = field(default_factory=list)
     gpu: bool = False
-    # konteyner portu → 127.0.0.1'de yayınlanacak host portu (yalnız uygulamalar)
+    # container port → host port to publish on 127.0.0.1 (apps only)
     publish: dict[int, int] = field(default_factory=dict)
 
 
@@ -128,7 +129,7 @@ class DockerSDKBackend:
             raise BuildError("\n".join(tail))
 
     def remove_other_images(self, entry: str, keep_tag: str) -> None:
-        """Öğenin diğer sürüm etiketli ve sahipsiz kalmış imajlarını siler; kullanımdakini atlar."""
+        """Deletes the entry's other version-tagged and dangling images; skips any in use."""
         keep = self.client.images.get(keep_tag).id
         for image in self.client.images.list(filters={"label": f"{LABEL_ENTRY}={entry}"}):
             if image.id == keep:
@@ -136,7 +137,7 @@ class DockerSDKBackend:
             try:
                 self.client.images.remove(image.id)
             except self._docker.errors.APIError as exc:
-                log.info("eski imaj silinmedi (%s): %s", image.tags or image.short_id, exc)
+                log.info("old image not deleted (%s): %s", image.tags or image.short_id, exc)
 
     def run(self, spec: RunSpec) -> None:
         types = self._docker.types
@@ -173,7 +174,7 @@ class DockerSDKBackend:
         if container is None:
             return
         if container.status == "running":
-            container.stop(timeout=10)  # worker sözleşmesi: SIGTERM'de 10 sn içinde kapanır
+            container.stop(timeout=10)  # worker contract: exits within 10 s of SIGTERM
         try:
             container.remove(force=True)
         except self._docker.errors.NotFound:
@@ -198,7 +199,7 @@ class DockerSDKBackend:
         return container.logs(tail=tail).decode("utf-8", errors="replace")
 
     def follow_logs(self, name: str, tail: int) -> Iterator[bytes] | None:
-        """Son `tail` satır, ardından yenileri; konteyner durunca biter (bloklayan üreteç)."""
+        """The last `tail` lines, then new ones; ends when the container stops (blocking generator)."""
         container = self._container(name)
         if container is None:
             return None

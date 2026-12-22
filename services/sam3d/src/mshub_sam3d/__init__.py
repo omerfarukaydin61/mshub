@@ -1,1 +1,1 @@
-"""mshub sam3d öğesi: görüntü + maske → nesnenin 3B'si (SAM 3D Objects)."""
+"""mshub sam3d entry: image + mask → the object in 3D (SAM 3D Objects)."""

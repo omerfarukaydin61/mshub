@@ -33,7 +33,7 @@
             }
           ],
           "default": null,
-          "description": "host yolu MSHUB_MOUNT_<NAME> env'inden",
+          "description": "host path from the MSHUB_MOUNT_<NAME> env variable",
           "title": "Name"
         },
         "volume": {
@@ -47,7 +47,7 @@
             }
           ],
           "default": null,
-          "description": "adlandırılmış Docker volume",
+          "description": "named Docker volume",
           "title": "Volume"
         },
         "target": {
@@ -94,7 +94,7 @@
       "additionalProperties": false,
       "properties": {
         "name": {
-          "description": "CLI bayrağı --<name> olur",
+          "description": "becomes the CLI flag --<name>",
           "pattern": "^[a-z][a-z0-9_]*$",
           "title": "Name",
           "type": "string"
@@ -140,7 +140,7 @@
             }
           ],
           "default": null,
-          "description": "yalnız type: enum",
+          "description": "only for type: enum",
           "title": "Choices"
         }
       },
@@ -155,7 +155,7 @@
       "additionalProperties": false,
       "properties": {
         "host_port": {
-          "description": "127.0.0.1'e yayınlanır",
+          "description": "published to 127.0.0.1",
           "maximum": 65535,
           "minimum": 1024,
           "title": "Host Port",
@@ -178,7 +178,7 @@
       "additionalProperties": false,
       "properties": {
         "repo": {
-          "description": "Hugging Face repo kimliği",
+          "description": "Hugging Face repo id",
           "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$",
           "title": "Repo",
           "type": "string"
@@ -209,7 +209,7 @@
   "additionalProperties": false,
   "properties": {
     "name": {
-      "description": "öğe dizininin adı (services/<name>/)",
+      "description": "name of the entry directory (services/<name>/)",
       "pattern": "^[a-z][a-z0-9-]*$",
       "title": "Name",
       "type": "string"
@@ -223,7 +223,7 @@
       "type": "string"
     },
     "version": {
-      "description": "imaj etiketi: mshub-<name>:<version>",
+      "description": "image tag: mshub-<name>:<version>",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "title": "Version",
       "type": "string"
@@ -277,7 +277,7 @@
         }
       ],
       "default": null,
-      "description": "vars.: model 10m, app never",
+      "description": "default: model 10m, app never",
       "title": "Idle Timeout"
     },
     "startup_timeout": {
@@ -354,7 +354,7 @@
     "summary",
     "port"
   ],
-  "title": "mshub öğe manifesti (services/<ad>/mshub.yaml)",
+  "title": "mshub entry manifest (services/<name>/mshub.yaml)",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

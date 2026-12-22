@@ -1,7 +1,7 @@
-"""Katalog: `<src>/services/*/mshub.yaml` keşfi ve ağırlık varlık denetimi.
+"""Catalog: discovery of `<src>/services/*/mshub.yaml` and the weights presence check.
 
-Manifestler her sorguda yeniden taranır; değişmeyen dosya (mtime aynı) yeniden okunmaz.
-Geçersiz manifest kataloğu bozmaz: öğe hatasıyla birlikte `invalid` olarak durur.
+Manifests are rescanned on every query; an unchanged file (same mtime) is not read again.
+An invalid manifest does not break the catalog: the entry stays as `invalid` with its error.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ class CatalogEntry:
     manifest: Manifest | None
     error: str | None
     mtime: float
-    context: Path  # derleme bağlamı: services/<ad>
+    context: Path  # build context: services/<name>
 
 
 @dataclass(frozen=True)
@@ -71,11 +71,11 @@ class Catalog:
         return entry
 
     def manifest(self, name: str) -> Manifest:
-        """Çalıştırılabilir manifest; yoksa 404, geçersizse 409."""
+        """The runnable manifest; 404 if there is none, 409 if it is invalid."""
         entry = self.get(name)
         if entry.manifest is None:
             raise HubError(
-                "invalid_manifest", entry.error or "geçersiz manifest", f"mshub info {name}"
+                "invalid_manifest", entry.error or "invalid manifest", f"mshub info {name}"
             )
         return entry.manifest
 
@@ -83,7 +83,7 @@ class Catalog:
         return [WeightStatus(w, self._snapshot_present(w)) for w in manifest.weights]
 
     def _snapshot_present(self, weight: Weight) -> bool:
-        """HF cache'te repo için boş olmayan bir snapshot var mı (02-kavramlar: Ağırlıklar)."""
+        """Whether the HF cache has a non-empty snapshot for the repo (02-concepts: Weights)."""
         snapshots = self.hf_cache_dir / weight.cache_dir_name / "snapshots"
         try:
             with os.scandir(snapshots) as revisions:

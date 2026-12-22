@@ -11,7 +11,7 @@ MODEL = {
     "kind": "model",
     "version": "0.1.0",
     "title": "SAM 3",
-    "summary": "segmentasyon",
+    "summary": "segmentation",
     "gpu": True,
     "vram_gb": 8,
     "port": 8000,
@@ -31,7 +31,7 @@ APP = {
     "kind": "app",
     "version": "0.1.0",
     "title": "ComfyUI",
-    "summary": "arayüz",
+    "summary": "user interface",
     "gpu": True,
     "vram_gb": 14,
     "port": 8188,
@@ -50,7 +50,7 @@ def with_(base: dict, **changes) -> dict:
 def test_valid_model_defaults_and_helpers():
     m = Manifest.model_validate(MODEL)
     assert m.image == "mshub-sam3:0.1.0"
-    assert m.idle_seconds == 600  # model varsayılanı 10m
+    assert m.idle_seconds == 600  # model default is 10m
     assert m.startup_seconds == 300
     assert m.mounts[0].env_var == "MSHUB_MOUNT_HF_CACHE"
     assert m.weights[0].cache_dir_name == "models--facebook--sam3"
@@ -91,31 +91,31 @@ def test_durations(value, seconds):
     ("changes", "fragment"),
     [
         ({"name": "Sam3"}, "name"),
-        ({"name": "hub"}, "ayrılmış"),
+        ({"name": "hub"}, "reserved"),
         ({"version": "1.0"}, "version"),
-        ({"idle_timeout": "10 dk"}, "idle_timeout"),
+        ({"idle_timeout": "10 min"}, "idle_timeout"),
         ({"startup_timeout": "never"}, "never"),
         ({"gpu": True, "vram_gb": 0}, "vram_gb > 0"),
         ({"gpu": False, "vram_gb": 4}, "vram_gb 0"),
-        ({"ui": {"host_port": 8000}}, "yalnız uygulamalarda"),
+        ({"ui": {"host_port": 8000}}, "only allowed on apps"),
         ({"surprise": 1}, "surprise"),
-        ({"env": {"MSHUB_WORKER_PORT": "1"}}, "hub tarafından"),
-        ({"env": {"lower": "1"}}, "env adı"),
+        ({"env": {"MSHUB_WORKER_PORT": "1"}}, "set by the hub"),
+        ({"env": {"lower": "1"}}, "env name"),
         ({"weights": [{"repo": "no-slash"}]}, "repo"),
-        ({"params": [{"name": "out", "type": "string"}]}, "CLI'ın kendi bayrağı"),
+        ({"params": [{"name": "out", "type": "string"}]}, "the CLI's own flags"),
         ({"params": [{"name": "x", "type": "enum"}]}, "choices"),
-        ({"params": [{"name": "x", "type": "int", "choices": ["a"]}]}, "yalnız enum"),
-        ({"params": [{"name": "x", "type": "file", "default": "a.jpg"}]}, "file parametresinin"),
-        ({"params": [{"name": "x", "type": "int", "required": True, "default": 1}]}, "zorunlu"),
-        ({"params": [{"name": "x", "type": "int", "default": "1"}]}, "tipine uymuyor"),
-        ({"params": [{"name": "x", "type": "bool", "default": 1}]}, "tipine uymuyor"),
-        ({"params": [{"name": "x", "type": "enum", "choices": ["a"], "default": "b"}]}, "uymuyor"),
+        ({"params": [{"name": "x", "type": "int", "choices": ["a"]}]}, "only allowed on enum"),
+        ({"params": [{"name": "x", "type": "file", "default": "a.jpg"}]}, "a file parameter"),
+        ({"params": [{"name": "x", "type": "int", "required": True, "default": 1}]}, "a required"),
+        ({"params": [{"name": "x", "type": "int", "default": "1"}]}, "match type"),
+        ({"params": [{"name": "x", "type": "bool", "default": 1}]}, "match type"),
+        ({"params": [{"name": "x", "type": "enum", "choices": ["a"], "default": "b"}]}, "match"),
         (
             {"params": [{"name": "x", "type": "string"}, {"name": "x", "type": "int"}]},
-            "tekrarlanan",
+            "duplicate",
         ),
-        ({"mounts": [{"target": "/a"}]}, "ya 'name' ya 'volume'"),
-        ({"mounts": [{"name": "a", "volume": "v", "target": "/a"}]}, "ya 'name' ya 'volume'"),
+        ({"mounts": [{"target": "/a"}]}, "either 'name' or 'volume'"),
+        ({"mounts": [{"name": "a", "volume": "v", "target": "/a"}]}, "either 'name' or 'volume'"),
         ({"mounts": [{"name": "a", "target": "relative"}]}, "target"),
     ],
 )
@@ -127,9 +127,9 @@ def test_invalid_model(changes, fragment):
 
 def test_app_requires_ui_and_no_params():
     without_ui = {k: v for k, v in APP.items() if k != "ui"}
-    with pytest.raises(ValidationError, match="'ui' ister"):
+    with pytest.raises(ValidationError, match="requires 'ui'"):
         Manifest.model_validate(without_ui)
-    with pytest.raises(ValidationError, match="parametresi olmaz"):
+    with pytest.raises(ValidationError, match="cannot have parameters"):
         Manifest.model_validate(with_(APP, params=[{"name": "x", "type": "string"}]))
 
 
@@ -146,14 +146,14 @@ def test_load_manifest_ok(tmp_path):
 
 
 def test_load_manifest_name_must_match_dir(tmp_path):
-    with pytest.raises(ManifestError, match="dizin adına 'other'"):
+    with pytest.raises(ManifestError, match="directory name 'other'"):
         load_manifest(write(tmp_path, "other", MODEL))
 
 
 def test_load_manifest_bad_yaml_and_not_mapping(tmp_path):
-    with pytest.raises(ManifestError, match="okunamadı"):
+    with pytest.raises(ManifestError, match="cannot read"):
         load_manifest(write(tmp_path, "a", "name: [unclosed"))
-    with pytest.raises(ManifestError, match="eşleme"):
+    with pytest.raises(ManifestError, match="must be a mapping"):
         load_manifest(write(tmp_path, "b", "- just\n- a list\n"))
 
 
@@ -170,4 +170,4 @@ def test_validate_cli_exit_codes(tmp_path, capsys):
     assert main([str(good), str(bad)]) == 1
     assert main([]) == 2
     out = capsys.readouterr().out
-    assert "OK    sam3 (model 0.1.0)" in out and "HATA" in out
+    assert "OK    sam3 (model 0.1.0)" in out and "ERROR" in out

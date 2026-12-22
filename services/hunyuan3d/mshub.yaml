@@ -1,27 +1,28 @@
-# mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1
-# Karar: kararlar/0010 (şekil Hunyuan3D-2.1, doku Hunyuan3D-2.0).
+# mshub entry manifest — format: mshub-docs/03-contracts.md §1
+# Decision: decisions/0010 (shape Hunyuan3D-2.1, texture Hunyuan3D-2.0).
 name: hunyuan3d
 kind: model
 version: 0.1.0
-title: Hunyuan3D — görüntüden 3B model
-summary: Tek bir nesne görüntüsünden 3B mesh (GLB ya da OBJ), isteğe bağlı dokulu.
+title: Hunyuan3D — 3D model from an image
+summary: 3D mesh (GLB or OBJ) from an image of a single object, optionally textured.
 description: |
-  Tencent Hunyuan3D: tek bir nesnenin görüntüsünden mesh üretir. Şekil 2.1 modeliyle;
-  `--texture` ile 2.0'ın boyama modeli görüntüden doku çıkarıp GLB'ye gömer. En iyi sonuç:
-  nesnenin tamamının göründüğü, sade arka planlı görüntü.
+  Tencent Hunyuan3D: generates a mesh from an image of a single object. The shape comes from
+  the 2.1 model; with `--texture` the 2.0 painting model derives a texture from the image and
+  embeds it in the GLB. Best results: an image that shows the whole object on a plain
+  background.
 
-  Arka plan varsayılan olarak silinir (rembg). Görüntü zaten saydam arka planlıysa
-  silme atlanır; `--no-remove_bg` silmeyi kapatır.
+  The background is removed by default (rembg). If the image already has a transparent
+  background, removal is skipped; `--no-remove_bg` turns removal off.
 
-  Ayrıntı ve hız: `--steps` (varsayılan 50) ve `--octree_resolution` (varsayılan 256)
-  yükseldikçe sonuç ayrıntılanır, süre ve VRAM artar. Aynı `--seed` aynı sonucu verir.
+  Detail and speed: higher `--steps` (default 50) and `--octree_resolution` (default 256) give
+  a more detailed result and take more time and VRAM. The same `--seed` gives the same result.
 
-  Doku: mesh önce 40 bin üçgene indirilir, sonra boyanır (yalnız GLB). İstek ~40 sn uzar;
-  ilk doku isteği doku modellerini ayrıca yükler (~40 sn).
+  Texture: the mesh is first reduced to 40 thousand triangles, then painted (GLB only). The
+  request takes ~40 s longer; the first texture request also loads the texture models (~40 s).
 tags: [3d, image-to-3d]
 
 gpu: true
-vram_gb: 12                # ölçülen tepe: şekil ~8,7 GB, doku ~11,2 GB (Faz 6)
+vram_gb: 12                # measured peak: shape ~8.7 GB, texture ~11.2 GB (Phase 6)
 port: 8000
 idle_timeout: 10m
 startup_timeout: 10m
@@ -48,51 +49,51 @@ params:
   - name: image
     type: file
     required: true
-    help: Nesne görüntüsü (png, jpg); tek nesne, tamamı görünür
+    help: Object image (png, jpg); a single object, fully visible
   - name: remove_bg
     type: bool
     default: true
-    help: Arka planı sil (görüntü zaten saydamsa atlanır)
+    help: Remove the background (skipped if the image is already transparent)
   - name: steps
     type: int
     default: 50
-    help: Üretim adımı, 1–100; fazlası daha ayrıntılı ve yavaş
+    help: Generation steps, 1–100; more is more detailed and slower
   - name: guidance
     type: float
     default: 7.5
-    help: Görüntüye bağlılık, 0–20
+    help: How closely to follow the image, 0–20
   - name: octree_resolution
     type: int
     default: 256
-    help: Mesh çözünürlüğü, 64–512; yüksek değer daha çok üçgen, süre ve VRAM
+    help: Mesh resolution, 64–512; higher values mean more triangles, time and VRAM
   - name: seed
     type: int
     default: 1234
-    help: Tohum; aynı tohum aynı sonucu verir
+    help: Seed; the same seed gives the same result
   - name: format
     type: enum
     choices: [glb, obj]
     default: glb
-    help: Çıktı biçimi
+    help: Output format
   - name: texture
     type: bool
     default: false
-    help: Görüntüden doku üret ve GLB'ye göm (mesh 40 bin üçgene iner)
+    help: Generate a texture from the image and embed it in the GLB (mesh reduced to 40 thousand triangles)
 
 outputs:
   - path: result.json
-    help: Ayarlar, üçgen ve köşe sayısı, süreler, model sürümleri
+    help: Settings, triangle and vertex counts, timings, model versions
   - path: mesh.glb
-    help: Üretilen mesh (--format obj ise mesh.obj; --texture ile dokulu)
+    help: Generated mesh (mesh.obj with --format obj; textured with --texture)
   - path: input.png
-    help: Modele giden girdi (arka planı silinmişse saydam)
+    help: Input passed to the model (transparent if the background was removed)
 
 examples:
-  - cmd: mshub run hunyuan3d --image kupa.png
-    help: Varsayılanlarla GLB
-  - cmd: mshub run hunyuan3d --image kupa.png --texture
-    help: Dokulu GLB
-  - cmd: mshub run hunyuan3d --image kupa.png --octree_resolution 384 --steps 30
-    help: Daha ayrıntılı mesh, daha az adım
-  - cmd: mshub run hunyuan3d --image kupa.png --no-remove_bg --format obj
-    help: Arka planı silmeden, OBJ olarak
+  - cmd: mshub run hunyuan3d --image mug.png
+    help: GLB with the defaults
+  - cmd: mshub run hunyuan3d --image mug.png --texture
+    help: Textured GLB
+  - cmd: mshub run hunyuan3d --image mug.png --octree_resolution 384 --steps 30
+    help: More detailed mesh, fewer steps
+  - cmd: mshub run hunyuan3d --image mug.png --no-remove_bg --format obj
+    help: As OBJ, without removing the background

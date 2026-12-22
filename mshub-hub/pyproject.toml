@@ -1,7 +1,7 @@
 [project]
 name = "mshub-hub"
 version = "0.1.0"
-description = "mshub hub: katalog, derleme, yaşam döngüsü, GPU hakemliği, işler"
+description = "mshub hub: catalog, builds, lifecycle, GPU arbitration, jobs"
 requires-python = ">=3.12"
 dependencies = [
     "docker>=7.2.0",
@@ -28,7 +28,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-m 'not integration'"
-markers = ["integration: gerçek Docker'a karşı; `make test-integration` ile konteynerde koşar"]
+markers = ["integration: against real Docker; runs in a container via `make test-integration`"]
 
 [tool.ruff]
 line-length = 100

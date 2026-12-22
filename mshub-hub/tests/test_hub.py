@@ -1,4 +1,4 @@
-"""Hub API'si ve yaşam döngüsü — sahte Docker ve sahte worker'larla."""
+"""Hub API and lifecycle — with fake Docker and fake workers."""
 
 import io
 import json
@@ -7,7 +7,7 @@ import zipfile
 
 from conftest import entry_states, submit, wait_job, wait_state
 
-# ── katalog ──────────────────────────────────────────────────────────────────
+# ── catalog ──────────────────────────────────────────────────────────────────
 
 
 def test_catalog_list(client):
@@ -32,11 +32,11 @@ def test_catalog_entry_detail(client):
     assert missing.status_code == 404 and missing.json()["code"] == "not_found"
 
 
-# ── işler ────────────────────────────────────────────────────────────────────
+# ── jobs ─────────────────────────────────────────────────────────────────────
 
 
 def test_cold_then_warm_job(client, backend):
-    job = wait_job(client, submit(client, "echo", {"msg": "selam"}))
+    job = wait_job(client, submit(client, "echo", {"msg": "hi"}))
     assert job["state"] == "done", job
     assert backend.builds == ["mshub-echo:0.1.0"]
     spec = backend.runs[0]
@@ -49,7 +49,7 @@ def test_cold_then_warm_job(client, backend):
     result = client.get(f"/api/jobs/{job['id']}/result")
     assert result.headers["content-type"] == "application/zip"
     data = json.loads(zipfile.ZipFile(io.BytesIO(result.content)).read("result.json"))
-    assert data["params"] == {"msg": "selam", "sleep": 0, "fail": False, "crash": False}
+    assert data["params"] == {"msg": "hi", "sleep": 0, "fail": False, "crash": False}
 
     assert entry_states(client) == {"echo": "ready"}
     warm = wait_job(client, submit(client, "echo"))
@@ -58,19 +58,19 @@ def test_cold_then_warm_job(client, backend):
 
 
 def test_job_with_file_is_forwarded(client, workers):
-    files = {"file": ("not.txt", b"dosya icerigi", "text/plain")}
+    files = {"file": ("note.txt", b"file content", "text/plain")}
     job = wait_job(client, submit(client, "echo", files=files))
-    assert job["state"] == "done" and job["files"] == {"file": "not.txt"}
+    assert job["state"] == "done" and job["files"] == {"file": "note.txt"}
     body = workers.requests[-1]
-    assert b'name="file"; filename="not.txt"' in body and b"dosya icerigi" in body
+    assert b'name="file"; filename="note.txt"' in body and b"file content" in body
 
 
 def test_failed_job_keeps_entry_ready(client):
     job = wait_job(client, submit(client, "echo", {"fail": True}))
     assert job["state"] == "error"
-    assert job["error"]["code"] == "infer_failed" and job["error"]["error"] == "istenen hata"
+    assert job["error"]["code"] == "infer_failed" and job["error"]["error"] == "requested error"
     assert entry_states(client) == {"echo": "ready"}
-    bad = wait_job(client, submit(client, "echo", {"msg": "kötü"}))
+    bad = wait_job(client, submit(client, "echo", {"msg": "bad"}))
     assert bad["error"]["code"] == "bad_input"
 
 
@@ -88,7 +88,7 @@ def test_weights_missing(client, backend):
     job = wait_job(client, submit(client, "weighted"))
     assert job["error"]["code"] == "weights_missing"
     assert job["error"]["hint"] == "hf download acme/missing-model"
-    assert backend.builds == []  # ağırlık yoksa derlemeye bile girmez
+    assert backend.builds == []  # with weights missing it does not even build
 
 
 def test_mounts_resolved_or_missing(make_client, backend):
@@ -113,9 +113,9 @@ def test_crash_during_job(client):
     job = wait_job(client, submit(client, "echo", {"crash": True}))
     assert job["error"]["code"] == "crashed"
     ps = client.get("/api/ps").json()["entries"][0]
-    assert ps["state"] == "error" and "kapandı" in ps["error"]
-    assert "log satırı" in client.get("/api/entries/echo/logs").text  # son loglar saklandı
-    # sonraki iş öğeyi yeniden başlatır
+    assert ps["state"] == "error" and "mshub-echo exited" in ps["error"]
+    assert "log line" in client.get("/api/entries/echo/logs").text  # the last logs were saved
+    # the next job restarts the entry
     assert wait_job(client, submit(client, "echo"))["state"] == "done"
 
 
@@ -135,7 +135,7 @@ def test_queue_is_fifo_and_queued_job_cancellable(client):
     assert client.get(f"/api/jobs/{third}").status_code == 404
 
 
-# ── GPU hakemi ───────────────────────────────────────────────────────────────
+# ── GPU arbiter ──────────────────────────────────────────────────────────────
 
 
 def test_lru_eviction(client):
@@ -147,11 +147,11 @@ def test_lru_eviction(client):
 
 
 def test_vram_busy_then_wait(client):
-    wait_job(client, submit(client, "echo"))  # echo CPU'dur, VRAM tutmaz
+    wait_job(client, submit(client, "echo"))  # echo is CPU-only, it holds no VRAM
     first = client.post("/api/entries/big-a/start").json()
     assert first == {"state": "ready", "url": None}
     sup = client.app.state.sup
-    sup.runtime["big-a"].state = "busy"  # big-a üzerinde iş sürüyor gibi
+    sup.runtime["big-a"].state = "busy"  # as if big-a were running a job
     job = wait_job(client, submit(client, "big-b"))
     assert job["error"]["code"] == "vram_busy"
     assert "big-a 10 GB (busy)" in job["error"]["error"] and "--wait" in job["error"]["hint"]
@@ -159,8 +159,8 @@ def test_vram_busy_then_wait(client):
     waiting = submit(client, "big-b", wait=True)
     wait_state(client, waiting, "starting")
     time.sleep(0.1)
-    assert "VRAM bekleniyor" in client.get(f"/api/jobs/{waiting}").json()["message"]
-    sup.release("big-a")  # iş bitti → big-a boşta → tahliye edilebilir
+    assert "waiting for VRAM" in client.get(f"/api/jobs/{waiting}").json()["message"]
+    sup.release("big-a")  # job finished → big-a idle → can be evicted
     assert wait_job(client, waiting)["state"] == "done"
     assert entry_states(client) == {"big-b": "ready", "echo": "ready"}
 
@@ -188,49 +188,49 @@ def _availability(client) -> dict[str, tuple[str, str | None]]:
 
 def test_availability_cold_catalog(client):
     a = _availability(client)
-    assert a["echo"] == ("startable", "ilk çalıştırmada derlenir")
-    assert a["weighted"] == ("blocked", "ağırlık yok → mshub info weighted")
+    assert a["echo"] == ("startable", "built on first run")
+    assert a["weighted"] == ("blocked", "weights missing → mshub info weighted")
     assert a["mounted"][0] == "startable"
-    assert a["broken"] == ("blocked", "manifest geçersiz → mshub info broken")
+    assert a["broken"] == ("blocked", "invalid manifest → mshub info broken")
     detail = client.get("/api/catalog/big-a").json()["availability"]
-    assert detail == {"status": "startable", "reason": "ilk çalıştırmada derlenir"}
+    assert detail == {"status": "startable", "reason": "built on first run"}
 
 
 def test_availability_follows_the_arbiter(client):
     assert client.post("/api/entries/big-a/start", json={}).json()["state"] == "ready"
     a = _availability(client)
     assert a["big-a"] == ("ready", None)
-    assert a["big-b"] == ("startable", "boştaki big-a durur; ilk çalıştırmada derlenir")
+    assert a["big-b"] == ("startable", "stops idle big-a; built on first run")
 
     client.app.state.sup.runtime["big-a"].state = "busy"
     a = _availability(client)
-    assert a["big-a"] == ("ready", "iş yapıyor; yeni iş sıraya girer")
-    assert a["big-b"] == ("blocked", "VRAM yok; tutan: big-a 10 GB")
+    assert a["big-a"] == ("ready", "running a job; new jobs are queued")
+    assert a["big-b"] == ("blocked", "no VRAM; held by: big-a 10 GB")
     client.app.state.sup.release("big-a")
 
     assert client.post("/api/entries/gui/start", json={"evict": True}).json()["state"] == "ready"
     a = _availability(client)
     assert a["gui"] == ("ready", None)
-    assert a["big-a"] == ("blocked", "VRAM yok; --evict gui uygulamasını durdurur")
-    assert a["echo"][0] == "startable"  # CPU öğesi VRAM'e bakmaz
+    assert a["big-a"] == ("blocked", "no VRAM; --evict stops gui")
+    assert a["echo"][0] == "startable"  # a CPU entry does not look at VRAM
 
 
 def test_availability_after_failed_start(client, workers):
     workers.unhealthy_polls["mshub-slow"] = 10**6
     assert client.post("/api/entries/slow/start", json={}).status_code == 409
-    assert _availability(client)["slow"] == ("blocked", "son açılış başarısız → mshub logs slow")
+    assert _availability(client)["slow"] == ("blocked", "last start failed → mshub logs slow")
 
 
 def test_availability_missing_mount(make_client):
     with make_client(mounts={}) as client:
-        assert _availability(client)["mounted"] == ("blocked", "host yolu tanımlı değil (.env)")
+        assert _availability(client)["mounted"] == ("blocked", "host path not set (.env)")
 
 
 def test_availability_larger_than_budget(make_client):
     with make_client(vram_budget_gb=5) as client:
         assert _availability(client)["big-a"] == (
             "blocked",
-            "VRAM bütçeden büyük (10 > 5 GB)",
+            "needs more VRAM than the budget (10 > 5 GB)",
         )
 
 
@@ -238,17 +238,17 @@ def test_entry_larger_than_budget(make_client):
     with make_client(vram_budget_gb=5) as client:
         response = client.post("/api/entries/big-a/start", json={})
         assert response.json()["code"] == "vram_busy"
-        assert "bütçe yalnız 5 GB" in response.json()["error"]
+        assert "the budget is only 5 GB" in response.json()["error"]
 
 
-# ── yaşam döngüsü ────────────────────────────────────────────────────────────
+# ── lifecycle ────────────────────────────────────────────────────────────────
 
 
 def test_start_timeout(client, workers, backend):
     workers.unhealthy_polls["mshub-slow"] = 10**6
     response = client.post("/api/entries/slow/start", json={})
     assert response.status_code == 409 and response.json()["code"] == "start_timeout"
-    assert "mshub-slow" not in backend.containers  # VRAM'ı ve portu tutan hayalet kalmaz
+    assert "mshub-slow" not in backend.containers  # no ghost left holding VRAM and the port
     assert entry_states(client) == {"slow": "error"}
 
 
@@ -268,7 +268,7 @@ def test_idle_reaping_and_keep(client, backend):
     wait_job(client, submit(client, "echo", keep="2s"))
     assert sup.runtime["echo"].idle_s == 2
     client.portal.call(sup.reap_once)
-    assert entry_states(client) == {"echo": "ready"}  # süre dolmadı
+    assert entry_states(client) == {"echo": "ready"}  # the timeout has not expired
     sup.runtime["echo"].last_used -= 3
     client.portal.call(sup.reap_once)
     assert entry_states(client) == {}
@@ -280,7 +280,7 @@ def test_reaper_catches_dead_container(client, backend):
     backend.containers["mshub-echo"]["status"] = "exited"
     client.portal.call(client.app.state.sup.reap_once)
     assert entry_states(client) == {"echo": "error"}
-    assert "log satırı" in client.get("/api/entries/echo/logs?tail=5").text
+    assert "log line" in client.get("/api/entries/echo/logs?tail=5").text
 
 
 def test_stop(client, backend):
@@ -319,7 +319,7 @@ def test_adoption_after_restart(make_client, backend, workers):
         assert entry_states(client) == {"echo": "ready", "big-a": "error"}
         assert client.app.state.sup.runtime["echo"].idle_s == 45
         assert "mshub-big-a" not in backend.containers
-        # sahiplenilen öğe yeniden derlenmeden/başlatılmadan iş alır
+        # an adopted entry takes jobs without a rebuild or restart
         assert wait_job(client, submit(client, "echo"))["state"] == "done"
         assert len(backend.runs) == 2
 
@@ -345,20 +345,21 @@ def test_follow_logs(client, backend):
     client.post("/api/entries/echo/start", json={})
     with client.stream("GET", "/api/entries/echo/logs?follow=true&tail=5") as r:
         assert r.status_code == 200
-        assert "".join(r.iter_text()) == "mshub-echo log satırı\nyeni satir\n"
-    # konteyner hatayla kaldırıldıysa saklanan son satırlar tek parça döner
+        assert "".join(r.iter_text()) == "mshub-echo log line\nnew line\n"
+    # if the container was removed after an error, the saved last lines come back as one chunk
     backend.containers["mshub-echo"]["status"] = "exited"
     client.portal.call(client.app.state.sup.reap_once)
-    assert "log satırı" in client.get("/api/entries/echo/logs?follow=true").text
+    assert "log line" in client.get("/api/entries/echo/logs?follow=true").text
     client.post("/api/entries/echo/start", json={})
     client.post("/api/entries/echo/stop")
     assert client.get("/api/entries/gui/logs?follow=true").json()["code"] == "not_running"
 
 
 def test_single_entry_state_does_not_list_all_images(client, backend, monkeypatch):
-    # Docker Desktop'ta images.list ~300 ms; tek öğe için image_exists yeter (sıcak run yolu).
+    # On Docker Desktop images.list takes ~300 ms; image_exists is enough for a single entry
+    # (the warm run path).
     def boom():
-        raise AssertionError("tek öğe için bütün imajlar listelenmemeli")
+        raise AssertionError("a single entry must not list all images")
 
     monkeypatch.setattr(backend, "images", boom)
     assert client.get("/api/catalog/echo").json()["state"] == "absent"

@@ -1,18 +1,19 @@
-# services/sam3d — build context: bu dizin. SAM 3D Objects (karar 0012).
-# Upstream torch 2.5.1 cu121'e sabitli (sm_120 yok); burada torch 2.8.0 cu128: kaolin'in
-# hazır wheel'i olan son sürüm. pytorch3d ve gsplat ayrı aşamada derlenir.
+# services/sam3d — build context: this directory. SAM 3D Objects (decision 0012).
+# Upstream is pinned to torch 2.5.1 cu121 (no sm_120); here torch 2.8.0 cu128: the latest
+# version with a prebuilt kaolin wheel. pytorch3d and gsplat are built in a separate stage.
 
-# 1) Upstream kod (git yalnız bu aşamada).
+# 1) Upstream code (git only in this stage).
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim AS upstream
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# sam3d_objects paket olarak kurulmaz: sabit commit'ten yalnız kaynak dizini ve lisans.
-# pytorch3d ve gsplat: upstream'in requirements.p3d/inference.txt'deki commit'leri.
-# dinov2: koşul kodlayıcısı torch.hub ile yükler; kod imajda, çalışırken GitHub'a gidilmez.
-# fetch üç kez dener: Docker Desktop'un derleme ağında DNS ara sıra cevap vermiyor.
+# sam3d_objects is not installed as a package: only the source directory and the license, from a
+# pinned commit. pytorch3d and gsplat: the commits in upstream's requirements.p3d/inference.txt.
+# dinov2: the condition encoder loads it with torch.hub; the code is in the image, no GitHub
+# access at runtime.
+# fetch tries three times: DNS in Docker Desktop's build network occasionally does not answer.
 ARG S3D_REPO=https://github.com/facebookresearch/sam-3d-objects
 ARG S3D_COMMIT=f91db411c50efee93d8db7aeb323885650f6f722
 ARG P3D_REPO=https://github.com/facebookresearch/pytorch3d
@@ -39,9 +40,9 @@ RUN fetch() { \
     && cp /src/s3d/LICENSE /opt/sam3d/LICENSE-sam-3d-objects \
     && echo facebookresearch_dinov2 > /opt/torch/hub/trusted_list
 
-# 2) pytorch3d + gsplat (CUDA eklentileri) wheel olarak. nvcc, torch'un CUDA'sıyla aynı ana
-# sürümde: torch cu128 → CUDA 12.8.
-# Mimariler: RTX 20 (7.5), A100 (8.0), RTX 30 ve 40 (8.6 kodu 8.9'da da çalışır), RTX 50 (12.0).
+# 2) pytorch3d + gsplat (CUDA extensions) as wheels. nvcc has the same major version as torch's
+# CUDA: torch cu128 → CUDA 12.8.
+# Architectures: RTX 20 (7.5), A100 (8.0), RTX 30 and 40 (8.6 code also runs on 8.9), RTX 50 (12.0).
 FROM nvidia/cuda:12.8.1-devel-ubuntu24.04 AS extensions
 
 RUN apt-get update \
@@ -69,7 +70,7 @@ RUN cd /src/gsplat \
     && VIRTUAL_ENV=/opt/ext PATH="/opt/ext/bin:$PATH" \
         uv build -q --wheel --no-build-isolation -p /opt/ext/bin/python -o /wheels .
 
-# 3) Bağımlılıklar (uv.lock) + eklenti wheel'leri.
+# 3) Dependencies (uv.lock) + the extension wheels.
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim AS build
 
 RUN apt-get update \
@@ -92,28 +93,29 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked
 
-# Wheel'ler kilit dosyasında değil (kaynakları sabit commit, derlemeleri 2. aşama);
-# bağımlılıkları kilitte.
+# The wheels are not in the lock file (their sources are pinned commits, their build is stage 2);
+# their dependencies are in the lock.
 COPY --from=extensions /wheels /wheels
 RUN uv pip install -q -p /app/.venv/bin/python --no-deps /wheels/*.whl
 
-# 4) Çalışma: aynı Python tabanı, git ve derleyici yok.
+# 4) Runtime: same Python base, no git and no compiler.
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim
 
-# open3d, pyvista ve opencv'nin içe aktarılırken yüklediği, slim tabanda olmayan paylaşımlı
-# kütüphaneler (ldd ile bulundu; ekran açılmaz).
+# Shared libraries that open3d, pyvista and opencv load on import and the slim base lacks
+# (found with ldd; no display is opened).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libgl1 libegl1 libglu1-mesa libgomp1 libx11-6 libxrender1 libxext6 libsm6 \
         libusb-1.0-0 libidn2-0 libtbb12 libglib2.0-0t64 \
     && rm -rf /var/lib/apt/lists/*
 
-# Büyük katman (venv, ~14 GB) önce: sonraki küçük değişiklikler onu yeniden kopyalatmasın.
+# The large layer (venv, ~14 GB) first: later small changes should not copy it again.
 COPY --from=build /app /app
 
-# LIDRA_SKIP_INIT: upstream __init__'i olmayan bir modülü içe aktarmasın.
-# TORCH_HOME: dinov2 kodu imajda (torch.hub önbelleği); torch.hub her yüklemede
-# `trusted_list`'e bakar, yoksa yazmaya çalışır: dosya imajda hazır, klasör salt-okur kalır.
+# LIDRA_SKIP_INIT: keeps upstream's __init__ from importing a module that does not exist.
+# TORCH_HOME: the dinov2 code is in the image (torch.hub cache); torch.hub checks `trusted_list`
+# on every load and tries to write it if missing: the file is ready in the image, the folder
+# stays read-only.
 ENV PYTHONUNBUFFERED=1 \
     PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     PATH="/app/.venv/bin:$PATH" \
@@ -128,7 +130,7 @@ COPY --from=upstream /opt/sam3d /opt/sam3d
 COPY --from=upstream /opt/torch /opt/torch
 WORKDIR /app
 
-# Yalnız /tmp'ye yazar; ağırlıklar salt-okur bağlı HF cache'ten: root dışı kullanıcı.
+# Writes only to /tmp; weights come from the read-only mounted HF cache: non-root user.
 RUN useradd --system --uid 999 --no-create-home worker
 USER worker
 

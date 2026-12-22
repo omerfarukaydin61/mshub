@@ -1,4 +1,4 @@
-"""Hub HTTP API'sinin istemcisi — mshub-docs/03-sozlesmeler.md §4."""
+"""Client for the hub HTTP API — mshub-docs/03-contracts.md §4."""
 
 from __future__ import annotations
 
@@ -17,9 +17,9 @@ from mshub_cli.errors import (
     from_error_object,
 )
 
-# Kısa istekler; bağlantı kurulamazsa hub kapalıdır.
+# Short requests; if the connection fails, the hub is down.
 DEFAULT_TIMEOUT = httpx2.Timeout(30.0, connect=5.0)
-# Derleme + başlatma, sonuç indirme, log izleme: okuma süresi sınırsız.
+# Build + start, result download, log following: no read timeout.
 LONG_TIMEOUT = httpx2.Timeout(None, connect=5.0)
 
 
@@ -45,8 +45,10 @@ class HubClient:
 
     def _unreachable(self, exc: Exception) -> CliError:
         if isinstance(exc, httpx2.TimeoutException):
-            return CliError(f"hub cevap vermedi: {self.base_url}", HUB_START_HINT, EXIT_UNREACHABLE)
-        return CliError(f"hub'a ulaşılamıyor: {self.base_url}", HUB_START_HINT, EXIT_UNREACHABLE)
+            return CliError(
+                f"the hub did not respond: {self.base_url}", HUB_START_HINT, EXIT_UNREACHABLE
+            )
+        return CliError(f"cannot reach the hub: {self.base_url}", HUB_START_HINT, EXIT_UNREACHABLE)
 
     def request(self, method: str, path: str, *, long: bool = False, **kw: Any) -> httpx2.Response:
         try:

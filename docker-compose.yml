@@ -1,61 +1,61 @@
-# mshub-platform — deploy (base) compose: servisleri YAYINLANMIŞ image'lardan koşar.
+# mshub-platform: deploy (base) compose. Runs the services from PUBLISHED images.
 #
-#   PROD / başka host:   docker compose -f docker-compose.yml up -d   (image'ları çeker)
-#   YEREL GELİŞTİRME:    docker compose up -d --build                 (override.yml otomatik
-#                        devreye girer → kaynaktan ./mshub-hub build eder)
+#   PROD / another host:  docker compose -f docker-compose.yml up -d   (pulls the images)
+#   LOCAL DEVELOPMENT:    docker compose up -d --build                 (override.yml is merged
+#                         automatically → builds ./mshub-hub from source)
 #
-# Image tag'leri versions.env'den (takip edilen). REGISTRY opsiyonel: boşsa image
-# yerel adlanır; doluysa öne eklenir. `${REGISTRY:+${REGISTRY}/}` baştaki '/'yi önler.
+# Image tags come from versions.env (tracked). REGISTRY is optional: when empty, images get
+# local names; when set, it is prefixed. `${REGISTRY:+${REGISTRY}/}` avoids a leading '/'.
 #
-# VARSAYILAN YOK: her `${VAR:?...}` .env'den (tag'ler versions.env'den) OKUNUR;
-# değişken yoksa/boşsa compose HATA verip durur — sessizce varsayılana düşmez.
-# `${VAR?...}` (iki nokta yok) boş değere izin verir ama satırın .env'de
-# BULUNMASINI şart koşar: bilerek boş bırakılabilenler (ComfyUI yolları).
-# Tek kaynak: `.env` (şablonu `.env.example`).
+# NO DEFAULTS: every `${VAR:?...}` is READ from .env (tags from versions.env); if a variable is
+# missing or empty, compose stops with an error instead of silently falling back.
+# `${VAR?...}` (no colon) accepts an empty value but still requires the line to EXIST in .env:
+# for the ones left empty on purpose (the ComfyUI paths).
+# Single source: `.env` (template: `.env.example`).
 
 services:
-  # ── mshub-hub: katalog, derleme, yaşam döngüsü, GPU hakemliği, işler, boşta toplama; Docker'la konuşan tek süreç 
+  # ── mshub-hub: catalog, builds, lifecycle, GPU arbitration, jobs, idle reaping; the only process that talks to Docker
   hub:
     container_name: mshub-hub
-    image: ${REGISTRY:+${REGISTRY}/}mshub-hub:${MSHUB_HUB_TAG:?versions.env'e ekleyin}
+    image: ${REGISTRY:+${REGISTRY}/}mshub-hub:${MSHUB_HUB_TAG:?add it to versions.env}
     environment:
-      # API portu; konteynerde ve host'ta aynı, yalnız 127.0.0.1'e yayınlanır
-      - MSHUB_HUB_PORT=${MSHUB_HUB_PORT:?.env'e ekleyin}
+      # API port; same in the container and on the host, published on 127.0.0.1 only
+      - MSHUB_HUB_PORT=${MSHUB_HUB_PORT:?add it to .env}
       - MSHUB_JOBS_DIR=/app/jobs
       - MSHUB_SRC_DIR=/src
       - MSHUB_HF_CACHE_DIR=/hf/hub
-      # iş sonuçlarının saklanma süresi
-      - MSHUB_JOB_RETENTION=${MSHUB_JOB_RETENTION:?.env'e ekleyin}
-      # hub'ın dağıtabileceği GPU belleği (GB)
-      - MSHUB_VRAM_BUDGET_GB=${MSHUB_VRAM_BUDGET_GB:?.env'e ekleyin}
-      # boşta toplayıcının çalışma aralığı
-      - MSHUB_REAP_INTERVAL=${MSHUB_REAP_INTERVAL:?.env'e ekleyin}
-      # hub ve öğelerin docker ağı
-      - MSHUB_NETWORK=${MSHUB_NETWORK:?.env'e ekleyin}
-      # HF hub cache (HF home değil)
-      - MSHUB_MOUNT_HF_CACHE=${MSHUB_MOUNT_HF_CACHE:?.env'e ekleyin}
-      # ComfyUI klasörü (üç ComfyUI yolu boş kalabilir: comfyui öğesi açılamaz, gerisi çalışır)
-      - MSHUB_MOUNT_COMFYUI_SRC=${MSHUB_MOUNT_COMFYUI_SRC?.env'e ekleyin}
-      # ComfyUI modeller klasörü
-      - MSHUB_MOUNT_COMFYUI_MODELS=${MSHUB_MOUNT_COMFYUI_MODELS?.env'e ekleyin}
-      # ComfyUI iş akışları klasörü
-      - MSHUB_MOUNT_COMFYUI_WORKFLOWS=${MSHUB_MOUNT_COMFYUI_WORKFLOWS?.env'e ekleyin}
+      # how long job results are kept
+      - MSHUB_JOB_RETENTION=${MSHUB_JOB_RETENTION:?add it to .env}
+      # GPU memory the hub may hand out (GB)
+      - MSHUB_VRAM_BUDGET_GB=${MSHUB_VRAM_BUDGET_GB:?add it to .env}
+      # how often the idle reaper runs
+      - MSHUB_REAP_INTERVAL=${MSHUB_REAP_INTERVAL:?add it to .env}
+      # docker network of the hub and the entries
+      - MSHUB_NETWORK=${MSHUB_NETWORK:?add it to .env}
+      # HF hub cache (not the HF home)
+      - MSHUB_MOUNT_HF_CACHE=${MSHUB_MOUNT_HF_CACHE:?add it to .env}
+      # ComfyUI folder (all three ComfyUI paths may be empty: the comfyui entry is blocked, the rest works)
+      - MSHUB_MOUNT_COMFYUI_SRC=${MSHUB_MOUNT_COMFYUI_SRC?add it to .env}
+      # ComfyUI models folder
+      - MSHUB_MOUNT_COMFYUI_MODELS=${MSHUB_MOUNT_COMFYUI_MODELS?add it to .env}
+      # ComfyUI workflows folder
+      - MSHUB_MOUNT_COMFYUI_WORKFLOWS=${MSHUB_MOUNT_COMFYUI_WORKFLOWS?add it to .env}
     volumes:
-      - ${MSHUB_JOBS_HOST_DIR:?.env'e ekleyin}:/app/jobs
-      # Docker'ı yöneten tek süreç hub'dır (kararlar/0002) — soket root'a denk yetki
+      - ${MSHUB_JOBS_HOST_DIR:?add it to .env}:/app/jobs
+      # the hub is the only process managing Docker (decisions/0002); the socket is root-equivalent
       - /var/run/docker.sock:/var/run/docker.sock
-      # manifestler + öğe derleme bağlamları (kararlar/0003)
-      - ${MSHUB_SRC_HOST_DIR:?.env'e ekleyin}:/src:ro
-      # ağırlık varlık denetimi (kararlar/0005)
-      - ${MSHUB_MOUNT_HF_CACHE:?.env'e ekleyin}:/hf/hub:ro
+      # manifests + entry build contexts (decisions/0003)
+      - ${MSHUB_SRC_HOST_DIR:?add it to .env}:/src:ro
+      # weight presence check (decisions/0005)
+      - ${MSHUB_MOUNT_HF_CACHE:?add it to .env}:/hf/hub:ro
     ports:
-      # yalnız localhost: hub Docker soketini tutar
-      - "127.0.0.1:${MSHUB_HUB_PORT:?.env'e ekleyin}:${MSHUB_HUB_PORT:?.env'e ekleyin}"
+      # localhost only: the hub holds the Docker socket
+      - "127.0.0.1:${MSHUB_HUB_PORT:?add it to .env}:${MSHUB_HUB_PORT:?add it to .env}"
     networks:
       - mshub
     restart: unless-stopped
 
 networks:
-  # hub ve hub'ın oluşturduğu tüm öğe konteynerleri bu ağdadır
+  # the hub and every entry container it creates are on this network
   mshub:
-    name: ${MSHUB_NETWORK:?.env'e ekleyin}
+    name: ${MSHUB_NETWORK:?add it to .env}

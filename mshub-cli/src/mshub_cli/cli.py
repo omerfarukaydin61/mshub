@@ -1,7 +1,7 @@
-"""`mshub` komutu — mshub-docs/03-sozlesmeler.md §5.
+"""The `mshub` command — mshub-docs/03-contracts.md §5.
 
-Hub adresi `MSHUB_URL`'den gelir (varsayılanı yok). İlerleme ve hatalar stderr'e, sonuçlar
-stdout'a yazılır; böylece `--json` çıktısı temiz kalır.
+The hub address comes from `MSHUB_URL` (no default). Progress and errors go to stderr, results
+to stdout, so `--json` output stays clean.
 """
 
 from __future__ import annotations
@@ -53,26 +53,6 @@ TERMINAL = {"done", "error", "cancelled"}
 FIRST_POLL_S = 0.02
 POLL_GROWTH = 1.2
 
-# argparse'ın kendi metinleri (gettext). Bulunmayan metin İngilizce kalır.
-_TR = {
-    "usage: ": "kullanım: ",
-    "positional arguments": "konumsal argümanlar",
-    "options": "seçenekler",
-    "show this help message and exit": "bu yardımı göster",
-    "show program's version number and exit": "sürümü göster",
-    "the following arguments are required: %s": "şu argümanlar zorunlu: %s",
-    "unrecognized arguments: %s": "tanınmayan argümanlar: %s",
-    "invalid choice: %(value)r (choose from %(choices)s)": "geçersiz seçim: %(value)r (şunlardan biri: %(choices)s)",
-    "invalid %(type)s value: %(value)r": "geçersiz %(type)s değeri: %(value)r",
-    "expected one argument": "bir değer bekleniyor",
-    "expected at least one argument": "en az bir değer bekleniyor",
-    "argument %(argument_name)s: %(message)s": "%(argument_name)s: %(message)s",
-    "%(prog)s: error: %(message)s\n": "%(prog)s: hata: %(message)s\n",
-    "ambiguous option: %(option)s could match %(matches)s": "belirsiz seçenek: %(option)s → %(matches)s",
-}
-_gettext = argparse._  # type: ignore[attr-defined]
-argparse._ = lambda text: _TR.get(text, _gettext(text))  # type: ignore[attr-defined]
-
 
 @dataclass
 class Ctx:
@@ -84,7 +64,7 @@ class Ctx:
     sleep: Callable[[float], None]
 
 
-# ── yardımcılar ──────────────────────────────────────────────────────────────
+# ── helpers ──────────────────────────────────────────────────────────────────
 
 
 def _shown(path: Path) -> str:
@@ -95,7 +75,7 @@ def _shown(path: Path) -> str:
 
 
 def _absolute(path: Path) -> str:
-    """`--json` yolları: mutlak, `/` ayraçlı (PowerShell de Git Bash de açar)."""
+    """Paths for `--json`: absolute, `/`-separated (both PowerShell and Git Bash open them)."""
     return path.resolve().as_posix()
 
 
@@ -103,38 +83,38 @@ def _entry(ctx: Ctx, name: str) -> dict[str, Any]:
     entry = ctx.client.get(f"/api/catalog/{name}")
     if entry.get("state") == "invalid":
         raise CliError(
-            f"{name}: geçersiz manifest: {entry.get('error', '')}", f"services/{name}/mshub.yaml"
+            f"{name}: invalid manifest: {entry.get('error', '')}", f"services/{name}/mshub.yaml"
         )
     return entry
 
 
 def _job_failure(job: dict[str, Any]) -> CliError:
     if job["state"] == "cancelled":
-        return CliError("iş iptal edildi", "", EXIT_FAILED)
+        return CliError("job cancelled", "", EXIT_FAILED)
     return from_error_object(job.get("error"), EXIT_FAILED)
 
 
 def wait_job(ctx: Ctx, job_id: str, label: str) -> dict[str, Any]:
-    """İş bitene kadar yoklar; Ctrl+C kuyruktaki işi iptal eder.
+    """Polls until the job finishes; Ctrl+C cancels a queued job.
 
-    Aralık 20 ms'den başlar, her yoklamada 1,2 katına çıkar, `poll_s`'de durur: sıcak bir
-    model işi ~0,2 sn sürer, sabit 250 ms'lik aralık bitişten sonra boş bekletirdi.
+    The interval starts at 20 ms, grows 1.2x on every poll and stops at `poll_s`: a job on a
+    warm model takes ~0.2 s, and a fixed 250 ms interval would wait idly after it finished.
     """
     started = time.monotonic()
     delay = min(FIRST_POLL_S, ctx.poll_s)
-    # Terminal yoksa (boru, agent) gösterge çizilmez: durum değişince bir satır basılır.
-    # Derleme satırları basılmaz; yalnız derlemeye geçiş.
+    # Without a terminal (pipe, agent) no spinner is drawn: one line is printed per state change.
+    # Build lines are not printed; only the transition to building.
     lines = not ctx.err.is_terminal
     last: tuple[str, str] | None = None
     try:
-        with ctx.err.status(Text(f"{label}: gönderildi")) as status:
+        with ctx.err.status(Text(f"{label}: submitted")) as status:
             while True:
                 job = ctx.client.get(f"/api/jobs/{job_id}")
                 if job["state"] in TERMINAL:
                     return job
                 message = f" — {job['message']}" if job.get("message") else ""
                 elapsed = time.monotonic() - started
-                text = f"{label}: {job['state']}{message} ({elapsed:.0f} sn)"
+                text = f"{label}: {job['state']}{message} ({elapsed:.0f} s)"
                 status.update(Text(text))
                 key = (job["state"], "" if job["state"] == "building" else message)
                 if lines and key != last:
@@ -148,41 +128,41 @@ def wait_job(ctx: Ctx, job_id: str, label: str) -> dict[str, Any]:
         except CliError as exc:
             if exc.code == "job_running":
                 raise CliError(
-                    f"iş hub'da sürüyor ({job_id}); çalışan iş durdurulamaz",
-                    "sonucunu hub saklama süresi dolunca siler",
+                    f"the job is still running on the hub ({job_id}); a running job cannot be stopped",
+                    "the hub deletes its result when the retention period ends",
                     EXIT_INTERRUPTED,
                 ) from None
             raise
-        raise CliError(f"iş iptal edildi ({job_id})", "", EXIT_INTERRUPTED) from None
+        raise CliError(f"job cancelled ({job_id})", "", EXIT_INTERRUPTED) from None
 
 
 def _build(ctx: Ctx, name: str, clean: bool) -> None:
     params = {"clean": "true"} if clean else None
     job_id = ctx.client.post(f"/api/entries/{name}/build", params=params)["job_id"]
-    job = wait_job(ctx, job_id, f"{name} derleniyor")
+    job = wait_job(ctx, job_id, f"building {name}")
     if job["state"] != "done":
         raise _job_failure(job)
-    ctx.err.print(f"[green]derlendi:[/] {escape(name)}")
+    ctx.err.print(f"[green]built:[/] {escape(name)}")
 
 
-# ── komutlar ─────────────────────────────────────────────────────────────────
+# ── commands ─────────────────────────────────────────────────────────────────
 
 
 def cmd_ls(ctx: Ctx, tag: str | None, hint: bool = False) -> int:
-    """`hint`: çıplak `mshub` — tablonun altına komut ipucu."""
+    """`hint`: bare `mshub` — a command hint below the table."""
     entries = sorted(ctx.client.get("/api/catalog"), key=lambda e: e["name"])
     if tag:
         entries = [e for e in entries if tag in e.get("tags", [])]
     if not entries:
-        ctx.err.print("eşleşen öğe yok" if tag else "katalog boş")
+        ctx.err.print("no matching entries" if tag else "the catalog is empty")
         return EXIT_OK
     ctx.out.print(catalog_table(entries))
     ctx.out.print()
     ctx.out.print(f"{LEGEND}   [dim]{vram_line(ctx.client.get('/api/ps'))}[/]")
     if hint:
         ctx.out.print(
-            "[dim]komutlar: mshub --help · bir öğenin yardımı: mshub info <ad> · "
-            "bütün katalog: mshub docs[/]"
+            "[dim]commands: mshub --help · help for an entry: mshub info <name> · "
+            "whole catalog: mshub docs[/]"
         )
     return EXIT_OK
 
@@ -198,12 +178,12 @@ def cmd_run(ctx: Ctx, argv: list[str]) -> int:
             "# mshub run",
             "",
             "```",
-            "mshub run <ad> [--<parametre> DEĞER …] [--out DİZİN] [--keep SÜRE] [--evict] [--wait] [--json]",
+            "mshub run <name> [--<param> VALUE …] [--out DIR] [--keep DURATION] [--evict] [--wait] [--json]",
             "```",
             "",
-            "Öğenin parametreleri: `mshub run <ad> --help`. Öğeler: `mshub ls`.",
+            "An entry's parameters: `mshub run <name> --help`. Entries: `mshub ls`.",
             "",
-            "## Ortak bayraklar",
+            "## Common flags",
             "",
             *common_flags_md(),
         ]
@@ -211,10 +191,10 @@ def cmd_run(ctx: Ctx, argv: list[str]) -> int:
         return EXIT_OK if argv else EXIT_USAGE
     name, rest = argv[0], argv[1:]
     if name.startswith("-"):
-        raise CliError(f"öğe adı bekleniyor, gelen {name!r}", "mshub run <ad> --help")
+        raise CliError(f"expected an entry name, got {name!r}", "mshub run <name> --help")
     entry = _entry(ctx, name)
     if entry["kind"] == "app":
-        raise CliError(f"{name} bir uygulama; iş almaz", f"mshub open {name}")
+        raise CliError(f"{name} is an app; it takes no jobs", f"mshub open {name}")
     ns = build_parser(entry).parse_args(rest)
     if ns.help:
         ctx.out.print(Markdown(run_help_md(entry)))
@@ -249,7 +229,7 @@ def cmd_run(ctx: Ctx, argv: list[str]) -> int:
         tmp.seek(0)
         out_dir.mkdir(parents=True, exist_ok=True)
         target, written = extract(tmp, out_dir, name, job_id)
-    try:  # sonuç indirildi; hub'daki kopyaya gerek yok
+    try:  # the result is downloaded; the hub's copy is no longer needed
         ctx.client.request("DELETE", f"/api/jobs/{job_id}")
     except CliError:
         pass
@@ -263,7 +243,7 @@ def cmd_run(ctx: Ctx, argv: list[str]) -> int:
         )
         return EXIT_OK
     elapsed = time.monotonic() - started
-    ctx.err.print(f"[green]tamam:[/] {escape(name)} ({elapsed:.1f} sn) → {escape(_shown(target))}")
+    ctx.err.print(f"[green]done:[/] {escape(name)} ({elapsed:.1f} s) → {escape(_shown(target))}")
     for path in written:
         ctx.out.print(Text(f"  {_shown(path)}"))
     return EXIT_OK
@@ -274,12 +254,13 @@ def cmd_start(
 ) -> int:
     entry = _entry(ctx, name)
     if open_ui and entry["kind"] != "app":
-        raise CliError(f"{name} bir model; arayüzü yok", f"mshub run {name} --help")
-    # İlk açılışta derlemeyi ilerlemesiyle göster. Ağırlık eksikse hub derlemeden reddeder.
+        raise CliError(f"{name} is a model; it has no UI", f"mshub run {name} --help")
+    # On first start, show the build with its progress. If weights are missing, the hub rejects
+    # the request without building.
     if entry["state"] == "absent" and all(w["present"] for w in entry.get("weights", [])):
         _build(ctx, name, clean=False)
     body = {"keep": keep, "evict": evict, "wait": wait}
-    with ctx.err.status(Text(f"{name} başlatılıyor…")):
+    with ctx.err.status(Text(f"starting {name}…")):
         result = ctx.client.post(f"/api/entries/{name}/start", json=body, long=True)
     url = result.get("url")
     ctx.out.print(Text(f"{name}: {result['state']}" + (f" → {url}" if url else "")))
@@ -299,7 +280,7 @@ def cmd_ps(ctx: Ctx) -> int:
     if data["entries"]:
         ctx.out.print(ps_table(data))
     else:
-        ctx.out.print("çalışan öğe yok")
+        ctx.out.print("no running entries")
     ctx.out.print(vram_line(data))
     return EXIT_OK
 
@@ -336,52 +317,58 @@ def cmd_docs(ctx: Ctx, out: Path | None) -> int:
         sys.stdout.write(text)
     else:
         out.write_text(text, encoding="utf-8", newline="\n")
-        ctx.err.print(f"yazıldı: {escape(_shown(out))}")
+        ctx.err.print(f"written: {escape(_shown(out))}")
     return EXIT_OK
 
 
-# ── giriş ────────────────────────────────────────────────────────────────────
+# ── entry point ──────────────────────────────────────────────────────────────
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mshub",
-        description="mshub — model ve servis merkezi. Hub adresi: MSHUB_URL.",
+        description="mshub — model and service hub. Hub address: MSHUB_URL.",
         allow_abbrev=False,
     )
     parser.add_argument("--version", action="version", version=f"mshub {__version__}")
-    sub = parser.add_subparsers(dest="command", metavar="KOMUT", title="komutlar")
+    sub = parser.add_subparsers(dest="command", metavar="COMMAND", title="commands")
 
-    p = sub.add_parser("ls", help="katalog tablosu", allow_abbrev=False)
-    p.add_argument("--tag", help="yalnız bu etiketi taşıyanlar")
-    p = sub.add_parser("info", help="öğenin tam yardımı ve ağırlık durumu", allow_abbrev=False)
-    p.add_argument("name", metavar="AD")
-    sub.add_parser("run", help="modelde iş çalıştır (mshub run <ad> --help)", add_help=False)
+    p = sub.add_parser("ls", help="catalog table", allow_abbrev=False)
+    p.add_argument("--tag", help="only entries with this tag")
+    p = sub.add_parser("info", help="full help and weight status of an entry", allow_abbrev=False)
+    p.add_argument("name", metavar="NAME")
+    sub.add_parser("run", help="run a job on a model (mshub run <name> --help)", add_help=False)
     for command, text in (
-        ("open", "uygulamayı başlat ve arayüzünü aç"),
-        ("start", "öğeyi ayağa kaldır"),
+        ("open", "start an app and open its UI"),
+        ("start", "start an entry"),
     ):
         p = sub.add_parser(command, help=text, allow_abbrev=False)
-        p.add_argument("name", metavar="AD")
-        p.add_argument("--keep", metavar="SÜRE", help="boşta süresi, ör. 30m, 2h, never")
+        p.add_argument("name", metavar="NAME")
+        p.add_argument("--keep", metavar="DURATION", help="idle timeout, e.g. 30m, 2h, never")
+        p.add_argument("--evict", action="store_true", help="if VRAM is short, also stop idle apps")
         p.add_argument(
-            "--evict", action="store_true", help="VRAM yetmezse boştaki uygulamaları da durdur"
+            "--wait", action="store_true", help="if VRAM is short, wait until there is room"
         )
-        p.add_argument("--wait", action="store_true", help="VRAM yetmezse yer açılana kadar bekle")
         if command == "open":
-            p.add_argument("--no-browser", action="store_true", help="tarayıcı açma, adresi yaz")
-    p = sub.add_parser("stop", help="öğeyi durdur", allow_abbrev=False)
-    p.add_argument("name", metavar="AD")
-    sub.add_parser("ps", help="çalışan öğeler, kalan boşta süresi, VRAM", allow_abbrev=False)
-    p = sub.add_parser("logs", help="öğenin konteyner logları", allow_abbrev=False)
-    p.add_argument("name", metavar="AD")
-    p.add_argument("-f", "--follow", action="store_true", help="yeni satırları izle")
-    p.add_argument("--tail", type=int, default=200, metavar="N", help="son N satır (vars. 200)")
-    p = sub.add_parser("build", help="öğenin imajını derle", allow_abbrev=False)
-    p.add_argument("name", metavar="AD")
-    p.add_argument("--clean", action="store_true", help="önce durdur ve volume'larını sil")
-    p = sub.add_parser("docs", help="bütün katalog tek markdown belgesi", allow_abbrev=False)
-    p.add_argument("--out", type=Path, metavar="DOSYA", help="dosyaya yaz (vars. stdout)")
+            p.add_argument(
+                "--no-browser",
+                action="store_true",
+                help="do not open the browser, print the address",
+            )
+    p = sub.add_parser("stop", help="stop an entry", allow_abbrev=False)
+    p.add_argument("name", metavar="NAME")
+    sub.add_parser("ps", help="running entries, idle time left, VRAM", allow_abbrev=False)
+    p = sub.add_parser("logs", help="container logs of an entry", allow_abbrev=False)
+    p.add_argument("name", metavar="NAME")
+    p.add_argument("-f", "--follow", action="store_true", help="follow new lines")
+    p.add_argument("--tail", type=int, default=200, metavar="N", help="last N lines (default: 200)")
+    p = sub.add_parser("build", help="build the image of an entry", allow_abbrev=False)
+    p.add_argument("name", metavar="NAME")
+    p.add_argument("--clean", action="store_true", help="stop it and delete its volumes first")
+    p = sub.add_parser(
+        "docs", help="the whole catalog as one markdown document", allow_abbrev=False
+    )
+    p.add_argument("--out", type=Path, metavar="FILE", help="write to a file (default: stdout)")
     return parser
 
 
@@ -422,11 +409,12 @@ def main(
     poll_s: float = 0.25,
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
-    """`transport`, `browser`, `sleep` testler içindir."""
+    """`transport`, `browser` and `sleep` are for tests."""
     argv = sys.argv[1:] if argv is None else argv
     env = os.environ if env is None else env
-    # Yönlendirilmiş çıktı (dosya, boru, NUL) cp1252 olabilir: Türkçe karakterler hata vermesin.
-    # NUL Windows'ta isatty() True döner; ölçüt bu yüzden kodlamadır (gerçek konsol zaten UTF-8).
+    # Redirected output (file, pipe, NUL) can be cp1252: non-ASCII characters must not raise.
+    # On Windows NUL returns True from isatty(), so the test is the encoding (a real console is
+    # already UTF-8).
     for stream in (sys.stdout, sys.stderr):
         encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
         if encoding != "utf8" and hasattr(stream, "reconfigure"):
@@ -434,14 +422,14 @@ def main(
     err = Console(stderr=True, highlight=False, soft_wrap=True)
     parser = _parser()
     try:
-        # `run`'ın bayrakları öğenin manifestinden gelir; onu cmd_run ayrıştırır.
-        # Çıplak `mshub` durum tablosudur (kararlar/0011); yardım `mshub --help`.
+        # The flags of `run` come from the entry's manifest; cmd_run parses them.
+        # Bare `mshub` is the status table (decisions/0011); help is `mshub --help`.
         args = None if not argv or argv[0] == "run" else parser.parse_args(argv)
         base_url = env.get("MSHUB_URL", "").strip()
         if not base_url:
             raise CliError(
-                "MSHUB_URL tanımlı değil",
-                "PowerShell'de: setx MSHUB_URL http://127.0.0.1:7700 — sonra yeni pencere açın",
+                "MSHUB_URL is not set",
+                "in PowerShell: setx MSHUB_URL http://127.0.0.1:7700 — then open a new window",
             )
         client = HubClient(base_url, transport)
         ctx = Ctx(client, Console(highlight=False), err, browser, poll_s, sleep)
@@ -449,10 +437,10 @@ def main(
             return _dispatch(ctx, argv, args)
         finally:
             client.close()
-    except SystemExit as exc:  # argparse: --help (0) ve kullanım hatası (2)
+    except SystemExit as exc:  # argparse: --help (0) and usage errors (2)
         return exc.code if isinstance(exc.code, int) else EXIT_USAGE
     except CliError as exc:
-        err.print(f"[red]hata:[/] {escape(exc.message)}")
+        err.print(f"[red]error:[/] {escape(exc.message)}")
         if exc.hint:
             err.print(f"[dim]→ {escape(exc.hint)}[/]")
         return exc.exit_code

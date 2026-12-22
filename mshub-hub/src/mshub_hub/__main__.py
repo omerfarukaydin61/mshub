@@ -1,6 +1,6 @@
-"""Giriş noktası: `python -m mshub_hub` — ayarları env'den okur, 0.0.0.0'a bağlanır.
+"""Entry point: `python -m mshub_hub` — reads settings from env, binds to 0.0.0.0.
 
-Compose portu yalnız 127.0.0.1'e yayınlar (hub Docker soketini tutar).
+Compose publishes the port only to 127.0.0.1 (the hub holds the Docker socket).
 """
 
 import logging

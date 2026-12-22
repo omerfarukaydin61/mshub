@@ -1,7 +1,8 @@
-"""Manifest parametrelerinden `mshub run <ad>` bayrakları — mshub-docs/03-sozlesmeler.md §1, §5.
+"""`mshub run <name>` flags from manifest parameters — mshub-docs/03-contracts.md §1, §5.
 
-Bayrak adı parametre adıdır (`--<ad>`). Değerler burada tipine çevrilir; varsayılanları hub
-doldurur, bu yüzden verilmeyen parametre gönderilmez. Son söz hub'ındır (`bad_params`).
+The flag name is the parameter name (`--<name>`). Values are converted to their type here; the
+hub fills in the defaults, so a parameter that is not given is not sent. The hub has the final
+say (`bad_params`).
 """
 
 from __future__ import annotations
@@ -13,22 +14,22 @@ from typing import Any
 
 from mshub_cli.errors import EXIT_USAGE, CliError
 
-# Ortak bayraklar; manifest bu adları parametre olarak kullanamaz (03 §1).
+# Common flags; a manifest cannot use these names as parameters (03 §1).
 COMMON_FLAGS = [
-    ("--out DİZİN", "sonucun açılacağı klasör (varsayılan: bulunulan klasör)"),
-    ("--keep SÜRE", "bu çalıştırmada boşta süresi, ör. 30m, 2h, never"),
-    ("--evict", "VRAM yetmezse boştaki uygulamaları da durdur"),
-    ("--wait", "VRAM yetmezse yer açılana kadar bekle"),
-    ("--json", "iş durumunu ve açılan dosyaları JSON bas"),
-    ("-h, --help", "bu yardımı göster"),
+    ("--out DIR", "folder to extract the result into (default: the current folder)"),
+    ("--keep DURATION", "idle timeout for this run, e.g. 30m, 2h, never"),
+    ("--evict", "if VRAM is short, also stop idle apps"),
+    ("--wait", "if VRAM is short, wait until there is room"),
+    ("--json", "print the job status and the extracted files as JSON"),
+    ("-h, --help", "show this help"),
 ]
 
 METAVARS = {
-    "file": "DOSYA",
-    "string": "METİN",
-    "int": "TAMSAYI",
-    "float": "SAYI",
-    "floats": "SAYI",
+    "file": "FILE",
+    "string": "TEXT",
+    "int": "INT",
+    "float": "NUMBER",
+    "floats": "NUMBER",
     "json": "JSON",
 }
 
@@ -46,33 +47,33 @@ def _int(value: str) -> int:
     try:
         return int(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"tam sayı bekleniyor, gelen {value!r}") from None
+        raise argparse.ArgumentTypeError(f"expected an integer, got {value!r}") from None
 
 
 def _float(value: str) -> float:
     try:
         return float(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"sayı bekleniyor, gelen {value!r}") from None
+        raise argparse.ArgumentTypeError(f"expected a number, got {value!r}") from None
 
 
 def _floats(value: str) -> list[float]:
-    """`10,20,30,40` ya da boşlukla ayrı değerler; ikisi karışık da olur."""
+    """`10,20,30,40` or space-separated values; the two can be mixed."""
     return [_float(part) for part in value.split(",") if part.strip()]
 
 
 def _json(value: str) -> Any:
-    """`@yol.json` dosyadan okur (PowerShell'de tırnaklı JSON yazmamak için)."""
+    """`@path.json` reads from a file (avoids typing quoted JSON in PowerShell)."""
     text = value
     if value.startswith("@"):
         try:
             text = Path(value[1:]).read_text(encoding="utf-8")
         except OSError as exc:
-            raise argparse.ArgumentTypeError(f"dosya okunamadı: {value[1:]} ({exc})") from None
+            raise argparse.ArgumentTypeError(f"cannot read file: {value[1:]} ({exc})") from None
     try:
         return json.loads(text)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError(f"geçerli JSON değil: {exc}") from None
+        raise argparse.ArgumentTypeError(f"not valid JSON: {exc}") from None
 
 
 def usage_flag(param: dict[str, Any]) -> str:
@@ -82,7 +83,7 @@ def usage_flag(param: dict[str, Any]) -> str:
     if type_ == "enum":
         return f"--{name} {{{','.join(param['choices'])}}}"
     if type_ == "floats":
-        return f"--{name} SAYI,SAYI,…"
+        return f"--{name} NUMBER,NUMBER,…"
     return f"--{name} {METAVARS[type_]}"
 
 
@@ -116,7 +117,7 @@ def build_parser(entry: dict[str, Any]) -> argparse.ArgumentParser:
 def collect(
     entry: dict[str, Any], ns: argparse.Namespace
 ) -> tuple[dict[str, Any], list[tuple[str, Path]]]:
-    """Verilen bayraklar → (`params` JSON'u, [(parametre adı, dosya yolu)])."""
+    """The given flags → (`params` JSON, [(parameter name, file path)])."""
     params: dict[str, Any] = {}
     files: list[tuple[str, Path]] = []
     errors: list[str] = []
@@ -125,12 +126,12 @@ def collect(
         value = getattr(ns, name)
         if value is None:
             if param.get("required"):
-                errors.append(f"--{name} zorunlu")
+                errors.append(f"--{name} is required")
             continue
         if param["type"] == "file":
             path = Path(value)
             if not path.is_file():
-                errors.append(f"--{name}: dosya yok: {value}")
+                errors.append(f"--{name}: file not found: {value}")
                 continue
             files.append((name, path))
         elif param["type"] == "floats":

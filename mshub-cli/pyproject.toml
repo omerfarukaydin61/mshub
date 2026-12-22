@@ -1,7 +1,7 @@
 [project]
 name = "mshub-cli"
 version = "0.1.0"
-description = "mshub komutu: hub'ın ince HTTP istemcisi"
+description = "The mshub command: a thin HTTP client for the hub"
 requires-python = ">=3.12"
 dependencies = [
     "httpx2>=2.18.1",

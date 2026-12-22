@@ -1,4 +1,4 @@
-# services/echo — build context: bu dizin. uv'nin iki adımlı kilitli kurulumu.
+# services/echo — build context: this directory. uv's two-step locked install.
 FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -19,7 +19,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Yalnız /tmp'ye yazar, host'a bağlama yok: root dışı kullanıcı.
+# Writes only to /tmp, no host mounts: non-root user.
 RUN useradd --system --uid 999 --no-create-home worker
 USER worker
 

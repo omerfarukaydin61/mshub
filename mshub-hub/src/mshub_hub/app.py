@@ -1,4 +1,4 @@
-"""Hub HTTP API'si — mshub-docs/03-sozlesmeler.md §4."""
+"""Hub HTTP API — mshub-docs/03-contracts.md §4."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from mshub_hub.errors import HubError
 from mshub_hub.jobs import JobManager
 from mshub_hub.supervisor import Supervisor
 
-# Yüklenen dosya başına üst sınır; Starlette'in varsayılanı 1 MB'tır (03 §2).
+# Upper limit per uploaded file; Starlette's default is 1 MB (03 §2).
 MAX_PART_SIZE = 16 * 1024**3
 
 log = logging.getLogger(__name__)
@@ -47,11 +47,11 @@ def _form_bool(value: Any, name: str) -> bool:
         return False
     if value in ("true", "1"):
         return True
-    raise HubError("bad_params", f"{name}: true/false bekleniyor, gelen {value!r}", "", 400)
+    raise HubError("bad_params", f"{name}: expected true/false, got {value!r}", "", 400)
 
 
 def _invalid(name: str, error: str | None) -> dict[str, Any]:
-    reason = f"manifest geçersiz → mshub info {name}"
+    reason = f"invalid manifest → mshub info {name}"
     return {
         "name": name,
         "state": "invalid",
@@ -72,7 +72,7 @@ async def _housekeeping(sup: Supervisor, jobs: JobManager, interval: int) -> Non
             await sup.reap_once()
             jobs.cleanup_once()
         except Exception:
-            log.exception("boşta toplayıcı hatası")
+            log.exception("idle reaper error")
 
 
 def create_app(
@@ -83,7 +83,7 @@ def create_app(
     poll_s: float = 0.25,
     vram_wait_s: float = 1.0,
 ) -> FastAPI:
-    """`backend` ve `transport` testler içindir; verilmezse gerçek Docker ve ağ kullanılır."""
+    """`backend` and `transport` are for tests; if omitted, real Docker and network are used."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -119,7 +119,7 @@ def create_app(
     def healthz() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
 
-    # ── katalog ──────────────────────────────────────────────────────────────
+    # ── catalog ──────────────────────────────────────────────────────────────
 
     @app.get("/api/catalog")
     async def catalog_list(request: Request) -> list[dict[str, Any]]:
@@ -174,7 +174,7 @@ def create_app(
             "idle_seconds": m.idle_seconds,
         }
 
-    # ── öğeler ───────────────────────────────────────────────────────────────
+    # ── entries ──────────────────────────────────────────────────────────────
 
     @app.post("/api/entries/{name}/build", status_code=202)
     async def build(name: str, request: Request, clean: bool = False) -> dict[str, str]:
@@ -201,7 +201,7 @@ def create_app(
     async def logs(name: str, request: Request, tail: int = 200, follow: bool = False) -> Response:
         sup: Supervisor = request.app.state.sup
         if follow:
-            # Eşzamanlı üreteç; Starlette onu iş parçacığında tüketir.
+            # Synchronous generator; Starlette consumes it in a thread.
             stream = await sup.follow_logs(name, tail)
             return StreamingResponse(stream, media_type="text/plain; charset=utf-8")
         return PlainTextResponse(await sup.logs(name, tail))
@@ -210,21 +210,21 @@ def create_app(
     def ps(request: Request) -> dict[str, Any]:
         return request.app.state.sup.ps()
 
-    # ── işler ────────────────────────────────────────────────────────────────
+    # ── jobs ─────────────────────────────────────────────────────────────────
 
     @app.post("/api/jobs", status_code=202)
     async def submit_job(request: Request) -> dict[str, str]:
         async with request.form(max_part_size=MAX_PART_SIZE) as form:
             entry = form.get("entry")
             if not isinstance(entry, str) or not entry:
-                raise HubError("bad_params", "'entry' alanı gerekli", "", 400)
+                raise HubError("bad_params", "the 'entry' field is required", "", 400)
             raw = form.get("params") or "{}"
             try:
                 params = json.loads(raw) if isinstance(raw, str) else None
             except ValueError as exc:
-                raise HubError("bad_params", f"params geçerli JSON değil: {exc}", "", 400) from exc
+                raise HubError("bad_params", f"params is not valid JSON: {exc}", "", 400) from exc
             if not isinstance(params, dict):
-                raise HubError("bad_params", "params bir JSON nesnesi olmalı", "", 400)
+                raise HubError("bad_params", "params must be a JSON object", "", 400)
             uploads = [
                 (key, _safe_filename(value.filename, key), value.file)
                 for key, value in form.multi_items()

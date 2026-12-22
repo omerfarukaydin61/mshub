@@ -1,7 +1,7 @@
 [project]
 name = "mshub-echo"
 version = "0.1.0"
-description = "mshub echo öğesi: worker sözleşmesinin referans gerçeklemesi (CPU test öğesi)"
+description = "mshub echo entry: reference implementation of the worker contract (CPU test entry)"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.3",

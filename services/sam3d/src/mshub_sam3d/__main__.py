@@ -1,4 +1,4 @@
-"""Giriş noktası: `python -m mshub_sam3d` — yapılandırma env'den, eksikse hemen hata."""
+"""Entry point: `python -m mshub_sam3d`; configuration from env, missing values fail at once."""
 
 import logging
 import os
@@ -12,7 +12,7 @@ from mshub_sam3d.app import create_app
 def require(name: str) -> str:
     value = os.environ.get(name)
     if not value:
-        sys.exit(f"{name} tanımlı değil (hub manifestten verir)")
+        sys.exit(f"{name} is not set (the hub provides it from the manifest)")
     return value
 
 
@@ -23,7 +23,7 @@ def main() -> None:
     depth_repo = require("MSHUB_SAM3D_DEPTH_REPO")
 
     def loader():
-        from mshub_sam3d import model  # torch + sam3d_objects: yalnız konteynerde
+        from mshub_sam3d import model  # torch + sam3d_objects: only in the container
 
         return model.load(repo, depth_repo)
 
