@@ -43,6 +43,9 @@ kullanıcı adına yazar.
 
 ## Bağlar
 
+Üç host yolu `.env`'den gelir ve bu öğe için üçü de gerekir; biri boşsa `mshub ls` comfyui'yi
+"açılamaz" gösterir, platformun geri kalanı çalışır.
+
 | Kaynak | Hedef | Kip | Not |
 |---|---|---|---|
 | `comfyui_src` (`.env`'de `MSHUB_MOUNT_COMFYUI_SRC`) | `/opt/ComfyUI` | rw | ComfyUI yalnız kendi dosyalarını yazar: `output/`, `input/`, `user/`, `custom_nodes/` |

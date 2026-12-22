@@ -158,7 +158,7 @@ Hata kodları (`code`) ve CLI çıkış kodu (§5):
 | `bad_params`, `bad_input` | hub parametreyi reddetti / worker `4xx` döndü | 2 |
 | `weights_missing` | ağırlık HF cache'te yok; ipucu: `hf download …` komut(lar)ı | 4 |
 | `vram_busy` | VRAM yetmiyor; mesaj kimin ne kadar tuttuğunu yazar, ipucu `--evict` / `--wait` | 4 |
-| `mount_missing` | manifestteki bağlamanın `MSHUB_MOUNT_<AD>` env'i hub'a verilmemiş | 4 |
+| `mount_missing` | manifestteki bağlamanın `MSHUB_MOUNT_<AD>` env'i hub'a verilmemiş ya da boş | 4 |
 | `build_failed` | derleme başarısız; mesaj derleme çıktısının son satırları | 5 |
 | `start_timeout`, `start_failed`, `crashed` | sağlıklı olmadı / oluşturulamadı / kapandı; ipucu `mshub logs <ad>` | 5 |
 | `infer_failed` | worker `5xx` döndü ya da ulaşılamadı; öğe `ready` kalır | 5 |
@@ -224,7 +224,8 @@ mshub docs [--out DOSYA]                 bütün katalog tek markdown yardım be
 ## 7. Ortam değişkenleri
 
 Compose'da hiçbiri varsayılan taşımaz ([05-calisma-kurallari.md](05-calisma-kurallari.md));
-tam liste `.env.example`'da.
+tam liste `.env.example`'da. Üç `MSHUB_MOUNT_COMFYUI_*` boş bırakılabilir (satır yine
+bulunur): `comfyui` `blocked` olur, diğer öğeler etkilenmez. Diğerleri boş olamaz.
 
 | Değişken | Kullanan | Anlamı |
 |---|---|---|
@@ -239,9 +240,9 @@ tam liste `.env.example`'da.
 | `MSHUB_REAP_INTERVAL` | hub | ör. `30s` |
 | `MSHUB_NETWORK` | compose, hub | `mshub` |
 | `MSHUB_MOUNT_HF_CACHE` | hub → öğeler; compose → hub `/hf/hub` (ro) | HF hub cache'in host yolu (`…/huggingface/hub`). HF home değil; token dosyası asla bağlanmaz |
-| `MSHUB_MOUNT_COMFYUI_SRC` | hub → comfyui | ComfyUI klasörü (kod, custom node'lar, `user/`, `input/`, `output/`) |
-| `MSHUB_MOUNT_COMFYUI_MODELS` | hub → comfyui | ComfyUI modeller klasörü |
-| `MSHUB_MOUNT_COMFYUI_WORKFLOWS` | hub → comfyui | ComfyUI iş akışları klasörü (salt-okur) |
+| `MSHUB_MOUNT_COMFYUI_SRC` | hub → comfyui | isteğe bağlı; ComfyUI klasörü (kod, custom node'lar, `user/`, `input/`, `output/`) |
+| `MSHUB_MOUNT_COMFYUI_MODELS` | hub → comfyui | isteğe bağlı; ComfyUI modeller klasörü |
+| `MSHUB_MOUNT_COMFYUI_WORKFLOWS` | hub → comfyui | isteğe bağlı; ComfyUI iş akışları klasörü (salt-okur) |
 | `MSHUB_URL` | CLI (host env) | hub taban adresi |
 
 `MSHUB_MOUNT_*`'taki host yollarını hub, Docker API'sine olduğu gibi bind kaynağı olarak

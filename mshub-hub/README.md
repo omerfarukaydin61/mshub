@@ -36,7 +36,8 @@ Entegrasyon testleri `tests/integration/` altında, `integration` işaretiyle du
 
 ## Ortam değişkenleri
 
-Hepsi `docker-compose.yml`'den gelir; varsayılan yoktur, eksikse hub açılmaz.
+Hepsi `docker-compose.yml`'den gelir; varsayılan yoktur, eksikse hub açılmaz. Boş bir
+`MSHUB_MOUNT_*` tanımsız sayılır: onu isteyen öğe `blocked` olur.
 
 | Değişken | Örnek | Açıklama |
 |---|---|---|
@@ -51,8 +52,9 @@ Hepsi `docker-compose.yml`'den gelir; varsayılan yoktur, eksikse hub açılmaz.
 | `MSHUB_MOUNT_<AD>` | `MSHUB_MOUNT_HF_CACHE=C:/Users/<kullanici>/.cache/huggingface/hub` | manifestteki `name: <ad>` bağlamasının host yolu; Docker'a bind kaynağı olarak gider |
 
 Compose bugün dört bağlama verir: `MSHUB_MOUNT_HF_CACHE`, `MSHUB_MOUNT_COMFYUI_SRC`,
-`MSHUB_MOUNT_COMFYUI_MODELS`, `MSHUB_MOUNT_COMFYUI_WORKFLOWS`. Hub `MSHUB_MOUNT_` önekli her env'i okur; yeni bir bağlama
-`.env.example` + `docker-compose.yml`'e eklenir, hub kodu değişmez.
+`MSHUB_MOUNT_COMFYUI_MODELS`, `MSHUB_MOUNT_COMFYUI_WORKFLOWS`; ComfyUI'ninkiler `.env`'de boş
+kalabilir. Hub `MSHUB_MOUNT_` önekli her env'i okur; yeni bir bağlama `.env.example` +
+`docker-compose.yml`'e eklenir, hub kodu değişmez.
 
 ## Uçlar
 

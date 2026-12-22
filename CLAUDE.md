@@ -60,7 +60,9 @@ curl 127.0.0.1:7700/healthz
 ```
 
 Compose **varsayılan taşımaz**: her değişken `${VAR:?...}`, eksik ya da boş değer komutu
-durdurur. `.env.example` eksiksiz anahtar listesidir; değişken eklerken onu da güncelle.
+durdurur. Yalnız `MSHUB_MOUNT_COMFYUI_*` boş kalabilir (`${VAR?...}`; satır yine durur): o
+zaman `comfyui` "açılamaz" görünür, gerisi çalışır. `.env.example` eksiksiz
+anahtar listesidir; değişken eklerken onu da güncelle.
 Hub Docker soketini tutar; portu yalnız `127.0.0.1`'e yayınlanır, başka yere açılmaz.
 
 ## Bileşen başı geliştirme

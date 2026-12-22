@@ -11,8 +11,9 @@ taşınmadan başlanmaz.
 ## Son yapılan
 
 - **Repo başka PC'lere hazırlandı (2026-12-22):** kişisel yollar belgelerden çıktı, CUDA
-  eklentileri RTX 20–50 için derleniyor, `.gitattributes` eklendi; `sam3d` öğesinin kodu
-  repoda, canlı denemesi ağırlıkları bekliyor (Faz 8).
+  eklentileri RTX 20–50 için derleniyor, `.gitattributes` eklendi, ComfyUI yolları isteğe
+  bağlı oldu (boşsa yalnız `comfyui` açılamaz); `sam3d` öğesinin kodu repoda, canlı denemesi
+  ağırlıkları bekliyor (Faz 8).
 - **Faz 7 bitti, commit `v0.0.8` (2026-12-22)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-7--durum-göstergesi--agent-skilli) Sonuç.
   - Hub katalog yanıtında `availability` (karar 0011); çıplak `mshub` ve `ls` her öğeyi
@@ -68,7 +69,8 @@ taşınmadan başlanmaz.
 
 ## Ertelenen
 
-- Git remote ve CI işi — kullanıcı kararı (2026-12-21): remote açılınca (04, havuz).
+- Git remote ve CI işi: remote private olacak (kullanıcı kararı, 2026-12-22); henüz açılmadı.
+  CI remote açılınca (04, havuz).
 
 ## Dikkat
 

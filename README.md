@@ -27,7 +27,7 @@ mshub ps                                          # çalışanlar, kalan boşta 
 ## Hızlı başlangıç
 
 ```bash
-cp .env.example .env                        # host yollarını düzenle
+cp .env.example .env                        # host yollarını düzenle (ComfyUI yolları isteğe bağlı)
 make build                                  # hub'ı derle + ayağa kaldır
 uv tool install --editable ./mshub-cli      # mshub komutu
 setx MSHUB_URL http://127.0.0.1:7700        # bir kez; sonra yeni terminal aç

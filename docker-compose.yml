@@ -10,7 +10,7 @@
 # VARSAYILAN YOK: her `${VAR:?...}` .env'den (tag'ler versions.env'den) OKUNUR;
 # değişken yoksa/boşsa compose HATA verip durur — sessizce varsayılana düşmez.
 # `${VAR?...}` (iki nokta yok) boş değere izin verir ama satırın .env'de
-# BULUNMASINI şart koşar: token/parola/UID gibi bilerek boş bırakılabilenler.
+# BULUNMASINI şart koşar: bilerek boş bırakılabilenler (ComfyUI yolları).
 # Tek kaynak: `.env` (şablonu `.env.example`).
 
 services:
@@ -34,12 +34,12 @@ services:
       - MSHUB_NETWORK=${MSHUB_NETWORK:?.env'e ekleyin}
       # HF hub cache (HF home değil)
       - MSHUB_MOUNT_HF_CACHE=${MSHUB_MOUNT_HF_CACHE:?.env'e ekleyin}
-      # ComfyUI klasörü
-      - MSHUB_MOUNT_COMFYUI_SRC=${MSHUB_MOUNT_COMFYUI_SRC:?.env'e ekleyin}
+      # ComfyUI klasörü (üç ComfyUI yolu boş kalabilir: comfyui öğesi açılamaz, gerisi çalışır)
+      - MSHUB_MOUNT_COMFYUI_SRC=${MSHUB_MOUNT_COMFYUI_SRC?.env'e ekleyin}
       # ComfyUI modeller klasörü
-      - MSHUB_MOUNT_COMFYUI_MODELS=${MSHUB_MOUNT_COMFYUI_MODELS:?.env'e ekleyin}
+      - MSHUB_MOUNT_COMFYUI_MODELS=${MSHUB_MOUNT_COMFYUI_MODELS?.env'e ekleyin}
       # ComfyUI iş akışları klasörü
-      - MSHUB_MOUNT_COMFYUI_WORKFLOWS=${MSHUB_MOUNT_COMFYUI_WORKFLOWS:?.env'e ekleyin}
+      - MSHUB_MOUNT_COMFYUI_WORKFLOWS=${MSHUB_MOUNT_COMFYUI_WORKFLOWS?.env'e ekleyin}
     volumes:
       - ${MSHUB_JOBS_HOST_DIR:?.env'e ekleyin}:/app/jobs
       # Docker'ı yöneten tek süreç hub'dır (kararlar/0002) — soket root'a denk yetki

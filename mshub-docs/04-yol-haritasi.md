@@ -561,6 +561,7 @@ mümkünse mesh `.glb`) bu PC'de üretir.
       - PC'ye özel yollar ve klasör dökümleri belgelerden çıktı; host yolları yalnız `.env`'de.
       - `hunyuan3d` ve `sam3d`'nin CUDA eklentileri yalnız `sm_120` yerine RTX 20–50 için.
       - `.gitattributes`: her PC'de LF.
+      - ComfyUI yolları isteğe bağlı: boşsa yalnız `comfyui` açılamaz.
 - [ ] VRAM: aşamalar sırayla GPU'ya alınır, bf16 denenir; tepe VRAM 15 GB bütçe içinde ölçülür.
 - [ ] `services/sam3d` worker'ı: görüntü + maske (ya da alfa kanallı görüntü) → zip
       (`.ply`, mümkünse `.glb`); manifest, README, birim testleri.
@@ -584,7 +585,8 @@ Fazlara girmemiş işler; bitti kriteri yok. Bir iş yapılmadan önce bir faza 
   Gemma 4, LTX).
 - Hub'ı açan bir MCP sunucusu; Claude öğeleri araç olarak çağırabilsin.
 - Hub için küçük web paneli (katalog, ps, loglar).
-- Git remote + bileşen başı CI işi (`hub/v*` tag'inde imaj yayını) — remote açılınca.
+- Git remote (private; kullanıcı kararı, 2026-12-22) + bileşen başı CI işi (`hub/v*` tag'inde
+  imaj yayını) — remote açılınca.
 - Manifest tahminleri yerine ölçülen VRAM (konteyner başına `nvidia-smi` dağılımı).
 - Hub çalışmıyorsa CLI'ın onu kendisinin başlatması.
 - comfyui'nin `vram_gb: 14` değerini Wan 2.2 Animate iş akışını gerçekten çalıştırarak

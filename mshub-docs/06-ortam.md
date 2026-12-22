@@ -65,9 +65,9 @@ Hepsi `.env`'de, `C:/Users/…` biçiminde:
 | Repo (şemsiye) | `MSHUB_SRC_HOST_DIR` |
 | İş sonuçları (`./volumes/jobs`, gitignore'da) | `MSHUB_JOBS_HOST_DIR` |
 | HF hub cache | `MSHUB_MOUNT_HF_CACHE` |
-| ComfyUI klasörü (kod, custom node'lar, kullanıcı verisi, girdi, çıktı) | `MSHUB_MOUNT_COMFYUI_SRC` |
-| ComfyUI modelleri | `MSHUB_MOUNT_COMFYUI_MODELS` |
-| ComfyUI iş akışları | `MSHUB_MOUNT_COMFYUI_WORKFLOWS` |
+| ComfyUI klasörü (kod, custom node'lar, kullanıcı verisi, girdi, çıktı); isteğe bağlı | `MSHUB_MOUNT_COMFYUI_SRC` |
+| ComfyUI modelleri; isteğe bağlı | `MSHUB_MOUNT_COMFYUI_MODELS` |
+| ComfyUI iş akışları; isteğe bağlı | `MSHUB_MOUNT_COMFYUI_WORKFLOWS` |
 
 `hf download`'ın varsayılan cache'i `~/.cache/huggingface/hub`'dır; host'ta `HF_HOME` ya da
 `HF_HUB_CACHE` ayarlıysa `MSHUB_MOUNT_HF_CACHE` o klasörü göstermelidir. Yalnız bu `hub/`
@@ -82,6 +82,8 @@ Spike B; konteyner içinden docker SDK `Mount(type="bind")` + GPU device request
 
 ## ComfyUI klasörü
 
+- ComfyUI kullanılmayacaksa üç `MSHUB_MOUNT_COMFYUI_*` boş bırakılır: `comfyui` "açılamaz"
+  görünür, diğer öğeler çalışır. Kullanılacaksa üçü de doldurulur.
 - `MSHUB_MOUNT_COMFYUI_SRC`, `comfyanonymous/ComfyUI`'nin bir git klonudur. İçinde bir
   Windows `.venv`'i varsa mshub onu kullanmaz.
 - Klasördeki `extra_model_paths.yaml`'a dokunulmaz; konteyner kendi yapılandırma dosyasını
