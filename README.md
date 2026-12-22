@@ -20,6 +20,7 @@ mshub ps                                          # çalışanlar, kalan boşta 
 | `services/echo` | CPU test öğesi |
 | `services/sam3` | SAM 3.1 segmentasyonu |
 | `services/hunyuan3d` | görüntü → 3B (şekil Hunyuan3D-2.1, doku 2.0) |
+| `services/sam3d` | görüntü + maske → nesnenin 3B'si, SAM 3D Objects (geliştiriliyor) |
 | `services/comfyui` | mevcut ComfyUI klasörünün çalışma ortamı |
 | `mshub-docs` | belgeler — buradan başlayın: [mshub-docs/README.md](mshub-docs/README.md) |
 

@@ -1,0 +1,82 @@
+# mshub öğe manifesti — biçim: mshub-docs/03-sozlesmeler.md §1
+# Karar: kararlar/0012 (SAM 3D Objects; torch 2.8.0 cu128, modeller GPU'ya sırayla).
+name: sam3d
+kind: model
+version: 0.1.0
+title: SAM 3D Objects — görüntüden nesnenin 3B'si
+summary: Görüntüdeki maskeli bir nesnenin 3B'sini çıkarır (renkli mesh GLB + gaussian splat PLY).
+description: |
+  Meta'nın SAM 3D Objects modeli: tek bir görüntüden, maskeyle gösterilen nesnenin şeklini,
+  rengini ve sahnedeki yerini (ölçek, dönüş, konum) çıkarır. Nesnenin bir kısmı başka
+  nesnelerin arkasında kalsa da bütününü tamamlar; kalabalık sahnelerdeki nesneler için
+  uygundur.
+
+  Maske: `--mask` ile beyaz = nesne olan bir PNG (görüntüyle aynı boyutta). En kolayı önce
+  `mshub run sam3 --image foto.jpg --prompt "chair"` ile maske çıkarıp `masks/<n>.png`'yi
+  buraya vermek. Maske verilmezse görüntünün saydam arka planı maske sayılır.
+
+  Çıktılar: köşe renkli mesh (GLB, Blender'da açılır), gaussian splat (PLY, splat
+  görüntüleyicilerinde açılır), nesnenin kameraya göre yeri (result.json → pose).
+  Aynı `--seed` aynı sonucu verir.
+
+  Ağırlıklar: Hugging Face'te erişimi kısıtlı repo; önce erişim isteyin, sonra
+  `mshub info sam3d`'nin gösterdiği `hf download` komutlarını çalıştırın.
+tags: [3d, image-to-3d]
+
+gpu: true
+vram_gb: 10                # (?) tahmin; canlı ölçümle düzelecek (Faz 8)
+port: 8000
+idle_timeout: 10m
+startup_timeout: 10m
+
+weights:
+  - repo: facebook/sam-3d-objects
+    allow_patterns: ["checkpoints/*"]
+  - repo: Ruicheng/moge-vitl
+    allow_patterns: [model.pt]
+
+mounts:
+  - name: hf_cache
+    target: /hf/hub
+    mode: ro
+
+env:
+  HF_HUB_CACHE: /hf/hub
+  HF_HUB_OFFLINE: "1"
+  MSHUB_SAM3D_REPO: facebook/sam-3d-objects
+  MSHUB_SAM3D_DEPTH_REPO: Ruicheng/moge-vitl
+
+params:
+  - name: image
+    type: file
+    required: true
+    help: Sahne görüntüsü (png, jpg)
+  - name: mask
+    type: file
+    help: Nesnenin maskesi, beyaz = nesne, görüntüyle aynı boyut (yoksa görüntünün saydamlığı)
+  - name: steps
+    type: int
+    default: 25
+    help: Her iki üretim aşamasının adım sayısı, 1–50; azı hızlı, çoğu ayrıntılı
+  - name: seed
+    type: int
+    default: 42
+    help: Tohum; aynı tohum aynı sonucu verir
+
+outputs:
+  - path: result.json
+    help: Ayarlar, üçgen/köşe/gaussian sayıları, nesnenin yeri (pose), süreler
+  - path: mesh.glb
+    help: Köşe renkli mesh
+  - path: splat.ply
+    help: Gaussian splat
+  - path: input.png
+    help: Modele giden girdi (maske alfa kanalında)
+
+examples:
+  - cmd: mshub run sam3d --image oda.jpg --mask masks/0.png
+    help: sam3'ün çıkardığı maskeyle
+  - cmd: mshub run sam3d --image kupa.png
+    help: Arka planı saydam bir görüntüden
+  - cmd: mshub run sam3d --image oda.jpg --mask masks/2.png --steps 12 --seed 7
+    help: Daha hızlı, başka bir tohumla

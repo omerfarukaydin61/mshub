@@ -1,0 +1,3 @@
+# Depoda ve çalışma kopyasında LF: Windows'ta CRLF ile açılan Makefile ve imaja kopyalanan
+# script'ler bozulur (git'in autocrlf ayarı PC'den PC'ye değişir).
+* text=auto eol=lf

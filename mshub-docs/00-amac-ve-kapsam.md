@@ -38,8 +38,8 @@ boş kalır.
   segmentasyonu, [kararlar/0009](kararlar/0009-sam3-1-goruntu-yolu.md)) ve
   **hunyuan3d** (görüntü → 3B mesh: şekil Hunyuan3D-2.1, isteğe bağlı doku Hunyuan3D-2.0;
   [kararlar/0010](kararlar/0010-hunyuan3d-sekil-2-1-doku-2-0.md)).
-- Uygulama öğesi: **comfyui**, masaüstündeki mevcut ComfyUI klasöründen.
-- Tek makine: bu Windows 11 PC, Docker Desktop (WSL2), tek RTX 5070 Ti 16 GB.
+- Uygulama öğesi: **comfyui**, host'taki mevcut ComfyUI klasöründen.
+- Tek makine: Windows 11, Docker Desktop (WSL2), tek NVIDIA GPU ([06-ortam.md](06-ortam.md)).
 
 ## Kapsam dışı
 

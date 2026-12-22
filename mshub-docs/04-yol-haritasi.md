@@ -19,6 +19,7 @@
 | 5 | comfyui öğesi | ✅ |
 | 6 | hunyuan3d öğesi | ✅ |
 | 7 | Durum göstergesi + agent skill'i | ✅ |
+| 8 | sam3d öğesi (SAM 3D Objects) | 🟨 |
 
 Bekleyen işler fazların dışında, sondaki [havuzda](#bekleyen-işler-havuz) durur.
 
@@ -65,7 +66,7 @@ kanıtlanmış: konteynerde GPU, ve Docker API'si üzerinden host yolu bind-moun
 
 **Sonuç (2026-12-21):**
 - Belgeler onaylandı; kullanıcının isteğiyle belgeler Türkçe şablon biçimine geçti, şemsiye
-  `C:\Users\omerfarukaydin\mshub-platform`'a taşındı ve öğeler `services/<ad>/` altına alındı. Kararlar 0001–0008 kabul edildi.
+  ev dizinine taşındı ve öğeler `services/<ad>/` altına alındı. Kararlar 0001–0008 kabul edildi.
 - Şemsiye `scaffold.py` ile üretildi, sözleşmelere göre düzeltildi:
   - tek `MSHUB_HUB_PORT`, yalnız `127.0.0.1`;
   - hub'da soket, `/src:ro`, `/hf/hub:ro`, `/app/jobs`;
@@ -540,13 +541,46 @@ PC'deki her Claude oturumu bir model işini mshub'la yapar.
 
 ---
 
+## Faz 8 — sam3d öğesi (SAM 3D Objects)
+
+**Eklendi (kullanıcı isteği, 2026-12-22):** Meta'nın SAM 3D Objects modeli (görüntü + maske →
+nesnenin 3B'si) denensin. Resmi kurulum 32 GB VRAM ve torch 2.5.1 cu121 istiyor; bu PC'de
+16 GB ve `sm_120` var. Faz, sığıp sığmadığını ölçerek bulur.
+
+**Amaç:** `mshub run sam3d --image … --mask …` bir nesnenin 3B'sini (gaussian splat `.ply`,
+mümkünse mesh `.glb`) bu PC'de üretir.
+
+**Görevler**
+- [ ] **Kullanıcı:** `facebook/sam-3d-objects` erişimi (kapılı) ve
+      `hf download facebook/sam-3d-objects --include "checkpoints/*"` (~13 GB).
+- [x] Kod: `facebookresearch/sam-3d-objects` `f91db41`'e sabitlendi; torch 2.8.0 cu128,
+      kaolin 0.18.0, spconv-cu126; pytorch3d ve gsplat kaynaktan derleniyor; flash-attn ve
+      xformers gerekmedi (`sdpa`); dinov2 kodu imajda
+      ([kararlar/0012](kararlar/0012-sam3d-objects.md)). İmaj ağ kapalıyken doğrulandı.
+- [x] **Eklendi (kullanıcı isteği, 2026-12-22):** repo başka PC'lere kurulabilir.
+      - PC'ye özel yollar ve klasör dökümleri belgelerden çıktı; host yolları yalnız `.env`'de.
+      - `hunyuan3d` ve `sam3d`'nin CUDA eklentileri yalnız `sm_120` yerine RTX 20–50 için.
+      - `.gitattributes`: her PC'de LF.
+- [ ] VRAM: aşamalar sırayla GPU'ya alınır, bf16 denenir; tepe VRAM 15 GB bütçe içinde ölçülür.
+- [ ] `services/sam3d` worker'ı: görüntü + maske (ya da alfa kanallı görüntü) → zip
+      (`.ply`, mümkünse `.glb`); manifest, README, birim testleri.
+- [ ] Canlı ölçüm: soğuk/sıcak süre, tepe VRAM; sam3 maskesiyle uçtan uca deneme.
+
+**Bitti sayılma kriteri**
+- Örnek bir görüntü ve sam3 maskesinden üretilen çıktı bir görüntüleyicide (splat ya da
+  Blender'da mesh) açılır; tepe VRAM ve süreler Sonuç'ta.
+- Sığmıyorsa: denenen yollar ve ölçülen tepe VRAM Sonuç'a yazılır, iş gerekçesiyle havuza
+  döner.
+
+---
+
 ## Bekleyen işler (havuz)
 
 Fazlara girmemiş işler; bitti kriteri yok. Bir iş yapılmadan önce bir faza taşınır.
 
 - SAM 3 video segmentasyonu / takibi.
 - `facebook/sam3` ile nokta ve tek nesne kutusu istemi (karar 0009'da 3.1'de yok).
-- HF cache'te zaten olanlardan yeni öğeler (Z-Image-Turbo, Video-Depth-Anything,
+- Yeni öğe adayları (Z-Image-Turbo, Video-Depth-Anything,
   Gemma 4, LTX).
 - Hub'ı açan bir MCP sunucusu; Claude öğeleri araç olarak çağırabilsin.
 - Hub için küçük web paneli (katalog, ps, loglar).

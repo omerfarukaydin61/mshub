@@ -29,9 +29,10 @@ altındadır; bu dosya yalnız çalıştırma özetidir. Her oturumda:
 | `services/echo` | CPU test öğesi; worker sözleşmesinin referansı | Python / FastAPI | hub oluşturur |
 | `services/sam3` | SAM 3.1 segmentasyonu (GPU) | Python / PyTorch 2.10 cu128 (karar 0009) | hub oluşturur |
 | `services/hunyuan3d` | görüntü → 3B: şekil Hunyuan3D-2.1, doku 2.0 (GPU) | Python / PyTorch (karar 0010) | hub oluşturur |
+| `services/sam3d` | görüntü + maske → nesnenin 3B'si, SAM 3D Objects (GPU; Faz 8, sürüyor) | Python / PyTorch 2.8 cu128 (karar 0012) | hub oluşturur |
 | `services/comfyui` | mevcut ComfyUI klasörünün çalışma ortamı (GPU, arayüz :8188) | Python / PyTorch 2.11 cu130 (karar 0008) | hub oluşturur |
 
-**Öğeler (`echo`, `sam3`, `hunyuan3d`, `comfyui`) compose servisi değildir**: hub
+**Öğeler (`echo`, `sam3`, `hunyuan3d`, `sam3d`, `comfyui`) compose servisi değildir**: hub
 `services/<ad>/mshub.yaml`'ı okur, imajı o dizinden derler, konteyneri Docker API'siyle
 açar ve kapatır (`mshub-docs/kararlar/0003`). Yeni model = yeni `services/<ad>/` dizini
 (Dockerfile + worker + `mshub.yaml`); hub ve CLI değişmez.
@@ -85,4 +86,5 @@ etkilenen manifestler + 03 §1 aynı commit'te.
   dışında açılır. Geçici dosyalar `.tmp/<iş>/` altında (gitignore'da), iş sonunda silinir.
 - Geriye uyumluluk yok: bir uç, alan, env ya da yol değişince eskisi aynı commit'te kalkar.
 - Model kütüphanelerinin API'leri kod yazmadan önce güncel belgelerden denetlenir.
-- GPU: RTX 5070 Ti (`sm_120`) → CUDA ≥ 12.8 PyTorch şart (`mshub-docs/06-ortam.md`).
+- GPU: RTX 50 serisi (`sm_120`) CUDA ≥ 12.8 PyTorch ister (`mshub-docs/06-ortam.md`). Mutlak
+  host yolu ve kişisel bilgi repoya yazılmaz; yalnız `.env`'de durur.

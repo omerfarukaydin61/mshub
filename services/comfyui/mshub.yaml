@@ -4,7 +4,7 @@ name: comfyui
 kind: app
 version: 0.1.0
 title: ComfyUI — düğüm tabanlı görüntü/video iş akışları
-summary: Masaüstündeki mevcut ComfyUI kurulumunu modelleri ve custom node'larıyla açar.
+summary: Bilgisayardaki mevcut ComfyUI kurulumunu modelleri ve custom node'larıyla açar.
 description: |
   Kullanıcının mevcut ComfyUI klasörü (kod, custom node'lar, çıktılar) okuma-yazma,
   modeller ve iş akışları klasörleri salt-okur bağlanır; imaj yalnız CUDA/PyTorch çalışma

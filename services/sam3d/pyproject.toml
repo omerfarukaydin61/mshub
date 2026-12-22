@@ -1,0 +1,93 @@
+[project]
+name = "mshub-sam3d"
+version = "0.1.0"
+description = "mshub sam3d öğesi: görüntü + maske → nesnenin 3B'si (SAM 3D Objects)"
+requires-python = ">=3.12,<3.13"
+# Model bağımlılıkları yalnız Linux'ta (konteyner). Host'ta (Windows) yalnız sözleşme
+# katmanı kurulur; birim testleri taklit modelle koşar. Upstream kod (sam3d_objects) paket
+# olarak kurulmaz; Dockerfile onu sabit commit'ten imaja koyar. pytorch3d ve gsplat da
+# Dockerfile'da derlenen wheel'ler (karar 0012).
+dependencies = [
+    "fastapi>=0.168.3",
+    "numpy>=2",
+    "pillow>=12.0.0",
+    "python-multipart>=0.0.37",
+    "uvicorn[standard]>=0.58.0",
+    "torch==2.8.0 ; sys_platform == 'linux'",
+    "torchvision==0.23.0 ; sys_platform == 'linux'",
+    # torch 2.8.0 cu128 için hazır wheel'i olan son sürüm (find-links aşağıda)
+    "kaolin==0.18.0 ; sys_platform == 'linux'",
+    # seyrek evrişim; cu126 wheel'i torch'un CUDA 12.8 çalışma zamanıyla çalışır (Faz 8 denemesi)
+    "spconv-cu126==2.3.8 ; sys_platform == 'linux'",
+    # derinlik (nokta haritası) modeli; upstream'in sabitlediği commit
+    "moge ; sys_platform == 'linux'",
+    # sam3d_objects'in çıkarım yolunun içe aktardıkları
+    "hydra-core==1.3.2 ; sys_platform == 'linux'",
+    "omegaconf ; sys_platform == 'linux'",
+    "lightning ; sys_platform == 'linux'",
+    "loguru ; sys_platform == 'linux'",
+    "safetensors ; sys_platform == 'linux'",
+    "huggingface-hub ; sys_platform == 'linux'",
+    "timm ; sys_platform == 'linux'",
+    "einops ; sys_platform == 'linux'",
+    "easydict ; sys_platform == 'linux'",
+    "optree ; sys_platform == 'linux'",
+    "trimesh ; sys_platform == 'linux'",
+    "open3d ; sys_platform == 'linux'",
+    "pyvista ; sys_platform == 'linux'",
+    "pymeshfix ; sys_platform == 'linux'",
+    "xatlas ; sys_platform == 'linux'",
+    "igraph ; sys_platform == 'linux'",
+    "plyfile ; sys_platform == 'linux'",
+    "imageio ; sys_platform == 'linux'",
+    "scipy ; sys_platform == 'linux'",
+    "matplotlib ; sys_platform == 'linux'",
+    "plotly ; sys_platform == 'linux'",
+    "seaborn ; sys_platform == 'linux'",
+    "astor ; sys_platform == 'linux'",
+    "opencv-python-headless ; sys_platform == 'linux'",
+    "tqdm ; sys_platform == 'linux'",
+    # pytorch3d wheel'inin bağımlılıkları (wheel --no-deps kurulur)
+    "iopath ; sys_platform == 'linux'",
+    "fvcore ; sys_platform == 'linux'",
+    # gsplat wheel'inin bağımlılıkları
+    "jaxtyping ; sys_platform == 'linux'",
+    "rich ; sys_platform == 'linux'",
+]
+
+[project.scripts]
+mshub-sam3d = "mshub_sam3d.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32'",
+]
+find-links = ["https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.8.0_cu128.html"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+moge = { git = "https://github.com/microsoft/MoGe.git", rev = "a8c37341bc0325ca99b9d57981cc3bb2bd3e255b" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

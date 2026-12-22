@@ -1,6 +1,6 @@
 # services/comfyui
 
-ComfyUI çalışma ortamı. Masaüstündeki mevcut ComfyUI klasörünü (kod, custom node'lar, iş
+ComfyUI çalışma ortamı. Host'taki mevcut ComfyUI klasörünü (kod, custom node'lar, iş
 akışları, çıktılar) ve model klasörünü konteynere bağlar; arayüzü `127.0.0.1:8188`'de açar.
 Seçim ve gerekçe: [../../mshub-docs/kararlar/0008-comfyui-mevcut-klasor.md](../../mshub-docs/kararlar/0008-comfyui-mevcut-klasor.md).
 

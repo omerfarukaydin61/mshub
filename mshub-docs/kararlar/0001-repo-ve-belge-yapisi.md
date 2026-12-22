@@ -7,13 +7,13 @@ Tarih: 2026-12-21 · Durum: kabul edildi
 mshub şu parçalardan oluşur: bir hub, bir host CLI'ı ve model/uygulama başına birer
 dizin. Her birinin kendi bağımlılıkları ve imajı var. Bunlar sık sık birlikte değişir:
 bir manifest alanı hub'a, CLI'a ve her öğeye dokunur. Ayrı repolar tek bir değişikliği
-birçok commit'e bölerdi. Kullanıcının diğer platformları masaüstünde
+birçok commit'e bölerdi. Kullanıcının diğer platformları
 `<prefix>-platform/` şemsiyeleri olarak, Türkçe belgelerle duruyor. Kullanıcı bu proje
-için de aynı biçimi, ama ev dizininde ve öğeleri tek bir klasörde toplanmış olarak istedi.
+için de aynı biçimi, ama öğeleri tek bir klasörde toplanmış olarak istedi.
 
 ## Karar
 
-- `C:\Users\omerfarukaydin\mshub-platform` tek git reposudur (şemsiye). Bileşenler kendi
+- `mshub-platform/` tek git reposudur (şemsiye). Bileşenler kendi
   `.git`'i olmayan alt dizinlerdir:
   - platformun kendi parçaları kökte: `mshub-hub/`, `mshub-cli/`, `mshub-docs/`;
   - hub'ın sunduğu öğeler tek klasörde: `services/<ad>/` (kullanıcı isteği; kökte

@@ -4,12 +4,15 @@ Son güncelleme: 2026-12-22
 
 ## Aktif faz
 
-**Faz 7: durum göstergesi + agent skill'i** ✅ (2026-12-22), commit `v0.0.8`. Sonraki
-adım kullanıcı onayı bekliyor. Bekleyen işler 04'ün sonundaki havuzda; oradan bir iş bir faza
+**Faz 8: sam3d öğesi (SAM 3D Objects)** 🟨 (2026-12-22, kullanıcı isteği). Ağırlıklar kapılı;
+imaj ve worker hazır (taklit modelle 21 test); gerçek deneme ağırlıkları bekliyor. Bekleyen işler 04'ün sonundaki havuzda; oradan bir iş bir faza
 taşınmadan başlanmaz.
 
 ## Son yapılan
 
+- **Repo başka PC'lere hazırlandı (2026-12-22):** kişisel yollar belgelerden çıktı, CUDA
+  eklentileri RTX 20–50 için derleniyor, `.gitattributes` eklendi; `sam3d` öğesinin kodu
+  repoda, canlı denemesi ağırlıkları bekliyor (Faz 8).
 - **Faz 7 bitti, commit `v0.0.8` (2026-12-22)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-7--durum-göstergesi--agent-skilli) Sonuç.
   - Hub katalog yanıtında `availability` (karar 0011); çıplak `mshub` ve `ls` her öğeyi
@@ -26,7 +29,7 @@ taşınmadan başlanmaz.
   - Hub: `hf download` ipucu birden çok desende `--include`'u tekrarlıyor.
 - **Faz 5 bitti, commit `v0.0.6` (2026-12-21)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-5--comfyui-öğesi) Sonuç.
-  - `services/comfyui`: masaüstündeki ComfyUI klasörü (rw), modeller (ro) ve iş akışları
+  - `services/comfyui`: host'taki ComfyUI klasörü (rw), modeller (ro) ve iş akışları
     (ro, kullanıcı istedi) bağlı; imaj torch 2.11.0+cu130, Python bağımlılıkları
     `mshub-comfyui-venv` volume'unda, yalnız requirements değişince kurulur.
   - cu128'den cu130'a geçildi: onnxruntime-gpu CUDA 13 istiyor (DWPose CPU'ya düşüyordu),
@@ -58,7 +61,10 @@ taşınmadan başlanmaz.
 
 ## Sıradaki adım
 
-1. Kullanıcı havuzdan bir iş seçer; iş yeni bir faza taşınıp başlanır.
+1. **Kullanıcı:** `facebook/sam-3d-objects` erişimi + `hf download facebook/sam-3d-objects
+   --include "checkpoints/*"` ve `hf download Ruicheng/moge-vitl`.
+2. Faz 8: ağırlıklar inince `pipeline.yaml`'a göre model katmanı (GPU'ya sırayla alma)
+   denenir, tepe VRAM ölçülür, manifestteki `vram_gb` düzeltilir.
 
 ## Ertelenen
 
@@ -72,7 +78,7 @@ taşınmadan başlanmaz.
 - `hunyuan3d` iki upstream commit'ine (2.1 `82920d6`, 2.0 `f8db630`) ve `transformers<5`'e
   bağlı (karar 0010, 06). Biri değişirse şekil ve doku birlikte canlı denenir; torch
   değişirse `custom_rasterizer` aşamasının CUDA devel imajı da aynı ana sürüme çekilir.
-- Doku kullanılmışken `hunyuan3d` ~10 GB RAM tutar; Docker VM'i 24 GB. comfyui ile aynı anda
+- Doku kullanılmışken `hunyuan3d` ~10 GB RAM tutar; denenen Docker VM'i 24 GB. comfyui ile aynı anda
   açıkken takas alanına düşülebilir (açılış ve takas yavaşlar).
 - Hub Docker soketini bağlar: asla `127.0.0.1` dışına bağlanmasın.
 - HF home asla bağlanmaz (içinde `token` dosyası var); yalnız `hub/` klasörü.

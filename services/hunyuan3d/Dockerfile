@@ -39,8 +39,9 @@ RUN mkdir -p /opt/rembg/models/u2net \
         https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx \
     && echo "60024c5c889badc19c04ad937298a77b  /opt/rembg/models/u2net/u2net.onnx" | md5sum -c -
 
-# 2) custom_rasterizer (CUDA eklentisi) sm_120 için wheel olarak derlenir. nvcc, torch'un
-# CUDA'sıyla aynı ana sürümde olmalı: torch cu130 (çalışma zamanı 13.0.96) → CUDA 13.0.2.
+# 2) custom_rasterizer (CUDA eklentisi) wheel olarak derlenir. nvcc, torch'un CUDA'sıyla
+# aynı ana sürümde olmalı: torch cu130 (çalışma zamanı 13.0.96) → CUDA 13.0.2.
+# Mimariler: RTX 20 (7.5), A100 (8.0), RTX 30 ve 40 (8.6 kodu 8.9'da da çalışır), RTX 50 (12.0).
 FROM nvidia/cuda:13.0.2-devel-ubuntu24.04 AS rasterizer
 
 RUN apt-get update \
@@ -50,7 +51,7 @@ COPY --from=ghcr.io/astral-sh/uv:python3.12-trixie-slim /usr/local/bin/uv /usr/l
 
 ENV UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=0 \
-    TORCH_CUDA_ARCH_LIST=12.0
+    TORCH_CUDA_ARCH_LIST="7.5;8.0;8.6;12.0"
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv venv -q -p /usr/bin/python3.12 /opt/ext \
     && uv pip install -q -p /opt/ext torch==2.11.0 \

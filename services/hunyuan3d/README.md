@@ -43,7 +43,7 @@ Sabitler:
   koyar (`PYTHONPATH`): `hy3dshape` `Tencent-Hunyuan/Hunyuan3D-2.1` `82920d6`'dan, yalnız
   `hy3dgen.texgen` `Tencent-Hunyuan/Hunyuan3D-2` `f8db630`'dan;
 - `custom_rasterizer` (CUDA eklentisi) ayrı bir aşamada `nvidia/cuda:13.0.2-devel` üzerinde
-  `sm_120` için wheel olarak derlenir (torch cu130'un CUDA'sıyla aynı ana sürüm) ve venv'e
+  RTX 20–50 mimarileri için wheel olarak derlenir (torch cu130'un CUDA'sıyla aynı ana sürüm) ve venv'e
   kurulur; derleyici çalışma imajına girmez. `differentiable_renderer`'ın C++ modülü derlenmez:
   upstream de yanındaki saf Python `mesh_processor.py`'yi kullanır;
 - rembg'nin `u2net.onnx`'i derlemede indirilir ve md5'i doğrulanır (`U2NET_HOME=/opt/rembg`);

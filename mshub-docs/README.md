@@ -21,7 +21,7 @@ dışında mimari anlatım tutulmaz (rol, çalıştırma, env tablosu, uçlar); 
 | [03-sozlesmeler.md](03-sozlesmeler.md) | Manifest biçimi, hub HTTP API'si, worker sözleşmesi, CLI yüzü, env, sürümleme |
 | [04-yol-haritasi.md](04-yol-haritasi.md) | Fazlar: görevler, bitti sayılma kriteri, sonuç |
 | [05-calisma-kurallari.md](05-calisma-kurallari.md) | Git, uyumluluk politikası, araçlar, test, gizlilik, oturum düzeni |
-| [06-ortam.md](06-ortam.md) | Makine: Windows + Docker Desktop, GPU, host yolları, HF cache, ComfyUI klasörü |
+| [06-ortam.md](06-ortam.md) | Host'tan istenenler: Windows + Docker Desktop, GPU, host yolları (`.env`), ComfyUI klasörü |
 | [semalar/manifest.schema.json](semalar/manifest.schema.json) | Manifest JSON Schema'sı — `make schema` üretir, elle düzenlenmez |
 | [kararlar/](kararlar/) | Karar kayıtları |
 
@@ -36,10 +36,11 @@ dışında mimari anlatım tutulmaz (rol, çalıştırma, env tablosu, uçlar); 
 | [0005](kararlar/0005-agirliklar-kullanici-hf-cache.md) | Ağırlıkları kullanıcı HF cache'e indirir; öğeler salt-okur ve çevrimdışı bağlar | kabul edildi |
 | [0006](kararlar/0006-gpu-paylasimi.md) | Tek GPU bir VRAM bütçesiyle paylaşılır; boştaki modeller LRU tahliye edilir, uygulamalar yalnız istekle | kabul edildi |
 | [0007](kararlar/0007-her-yerde-python.md) | Hub, CLI ve worker'lar Python; ortak worker kütüphanesi yok; CLI host aracı | kabul edildi |
-| [0008](kararlar/0008-comfyui-mevcut-klasor.md) | ComfyUI masaüstündeki mevcut klasörden bağlanarak çalışır; imaj yalnız çalışma ortamını verir | kabul edildi |
+| [0008](kararlar/0008-comfyui-mevcut-klasor.md) | ComfyUI host'taki mevcut klasörden bağlanarak çalışır; imaj yalnız çalışma ortamını verir | kabul edildi |
 | [0009](kararlar/0009-sam3-1-goruntu-yolu.md) | sam3 öğesi SAM 3.1 ağırlıklarını resmi `sam3` paketinin görüntü yoluyla çalıştırır; nokta istemi yok | kabul edildi |
 | [0010](kararlar/0010-hunyuan3d-sekil-2-1-doku-2-0.md) | hunyuan3d öğesi şekli Hunyuan3D-2.1, dokuyu Hunyuan3D-2.0 ile üretir | kabul edildi |
 | [0011](kararlar/0011-durum-hub-hesaplar.md) | Bir öğenin şu an çalışıp çalışamayacağını hub hesaplar; CLI renkle gösterir | kabul edildi |
+| [0012](kararlar/0012-sam3d-objects.md) | sam3d öğesi SAM 3D Objects'i torch 2.8.0 cu128'de, modelleri GPU'ya sırayla alarak çalıştırır | kabul edildi |
 
 ## Belge kuralları
 
@@ -48,7 +49,7 @@ dışında mimari anlatım tutulmaz (rol, çalıştırma, env tablosu, uçlar); 
 - Doğrulanmamış bilgiler **(?)** ile işaretlenir; doğrulanınca işaret kalkar.
 - Token, anahtar ve parola hiçbir belgeye yazılmaz; yalnız nerede durdukları.
 - Bileşenlere bağlantılar göreli yazılır (`../mshub-<bileşen>`). Mutlak host yolları
-  yalnız [06-ortam.md](06-ortam.md)'de.
+  belgelere yazılmaz; yalnız `.env`'de ([06-ortam.md](06-ortam.md)).
 - Yeni bir terim önce [02-kavramlar.md](02-kavramlar.md)'ye girer.
 - Kod içi adlar (uçlar, alanlar, durumlar, env değişkenleri) İngilizce, olduğu gibi.
 - Şablonlar: [_sablonlar/](_sablonlar/) (karar, plan, konu, varlık notu).

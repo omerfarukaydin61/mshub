@@ -1,10 +1,10 @@
-# 0008 — ComfyUI masaüstündeki mevcut klasörden bağlanarak çalışır; imaj yalnız çalışma ortamını verir
+# 0008 — ComfyUI host'taki mevcut klasörden bağlanarak çalışır; imaj yalnız çalışma ortamını verir
 
 Tarih: 2026-12-21 · Durum: kabul edildi
 
 ## Bağlam
 
-Kullanıcının zaten bir `Desktop/comfy-ui/ComfyUI` klasörü var (git klonu + 5 custom node
+Kullanıcının zaten bir ComfyUI klasörü var (git klonu + 5 custom node
 + kullanıcı verisi), ayrı bir modeller klasörü de var. Bunları bir Windows `.venv`'iyle
 kullanıyor. Seçenekler:
 
