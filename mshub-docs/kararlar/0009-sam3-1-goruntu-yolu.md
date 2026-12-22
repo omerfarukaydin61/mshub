@@ -44,7 +44,7 @@ resmi görüntü yoluna (nokta dahil) geçmek; ikisini birden yüklemek.
 - Kullanıcı yeni bir şey indirmez. Hub'ın ipucu: `hf download facebook/sam3.1 --include "sam3.1_multiplex.pt"`.
 - "Tek nesne" segmentasyonu yok: kutu, kutudakine benzeyen bütün örnekleri bulur.
   Tek nesne gerekirse ya kutu sıkı çizilip `--threshold` yükseltilir ya da sonradan
-  `facebook/sam3` ile bir nokta/kutu öğesi eklenir (Faz 7 havuzu).
+  `facebook/sam3` ile bir nokta/kutu öğesi eklenir (04, bekleyen işler havuzu).
 - 3.1 checkpoint'ini görüntü modeline yüklemek Meta'nın belgelediği bir kullanım değil.
   `sam3` commit'i değişirse anahtar uyumu yeniden denetlenir: worker, eksik anahtar
   `convs.3` dışına taşarsa açılışta hata verir.

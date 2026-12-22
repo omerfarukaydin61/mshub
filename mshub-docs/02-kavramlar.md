@@ -29,6 +29,14 @@ absent ──build──▶ built ──start──▶ starting ──healthz 20
 | `error` | konteyner kapandı ya da hiç sağlıklı olmadı; son log satırları `mshub ps` için tutulur |
 | `invalid` | manifest geçersiz; katalogda hatasıyla görünür, başlatılamaz |
 
+- **Erişilebilirlik (availability):** durumdan ayrı olarak hub her öğe için düz bir
+  `run` / `start` çağrısının şu an ne yapacağını söyler
+  ([kararlar/0011](kararlar/0011-durum-hub-hesaplar.md)):
+  `ready` (hemen işler) · `startable` (soğuk başlar; gerekçe ör. hangi boştaki model
+  tahliye edilecek) · `blocked` (kabul hatasıyla döner; gerekçe: ağırlık, bağlama, VRAM,
+  son açılış hatası ya da geçersiz manifest). CLI bunu yeşil / turuncu / kırmızı noktayla
+  gösterir.
+
 ### Model (öğe türü `model`)
 
 Worker sözleşmesi üzerinden **iş** sunan öğe: parametreler ve dosyalar girer, çıktıların

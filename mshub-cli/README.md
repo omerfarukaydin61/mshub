@@ -16,7 +16,7 @@ Dil / çatı: Python ≥ 3.12, `httpx2`, `rich` (`uv`). Argümanlar stdlib `argp
 uv tool install --editable ./mshub-cli     # şemsiye kökünden; mshub PATH'e girer
 setx MSHUB_URL http://127.0.0.1:7700       # bir kez; sonra yeni terminal aç
 
-mshub ls
+mshub                                      # durum tablosu: her öğe yeşil / turuncu / kırmızı
 mshub info echo
 mshub run echo --msg merhaba --file .\bir.jpg
 mshub ps
@@ -24,6 +24,13 @@ mshub ps
 
 Testler (bu dizinde): `uv run pytest`. Testler taklit bir hub'a karşı koşar
 (httpx2 `MockTransport`); gerçek hub gerekmez.
+
+## Agent skill'i
+
+`skill/SKILL.md` başka Claude oturumlarına mshub'ın nasıl kullanılacağını anlatır:
+`mshub` ile durum, `info` ile parametreler, `run --json` ile iş, çıkış koduyla sonuç.
+Bayrakları ve modelleri tekrar etmez, onları CLI'dan öğretir. Kurulum: şemsiye kökünde
+`make install-skill`.
 
 ## Ortam değişkenleri
 

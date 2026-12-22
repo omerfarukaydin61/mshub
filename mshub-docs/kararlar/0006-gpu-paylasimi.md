@@ -25,6 +25,6 @@ ve öngörülebilir bir kurala ihtiyacı var.
 
 - Öngörülebilir. Tahminler dürüst olduğu sürece iki modelin aynı anda yüklenmesinden
   OOM çıkmaz.
-- Tahminler yanlış olabilir; ölçüme dayalı yaklaşım bekleyen işlerde (Faz 7).
+- Tahminler yanlış olabilir; ölçüme dayalı yaklaşım bekleyen işler havuzunda (04).
 - mshub dışında GPU kullanan süreçler (oyunlar, Windows ComfyUI) görünmez; bütçe masaüstü
   için pay bırakır.

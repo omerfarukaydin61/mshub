@@ -7,7 +7,7 @@ COMPOSE      := docker compose --env-file versions.env --env-file .env
 COMPOSE_PROD := $(COMPOSE) -f docker-compose.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down restart logs ps pull deploy config schema validate-manifests test test-integration
+.PHONY: help build up down restart logs ps pull deploy config schema validate-manifests test test-integration install-skill
 
 help: ## Bu yardım listesini göster
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -59,3 +59,7 @@ test: ## Bileşenlerin birim testleri
 test-integration: ## Hub'ın gerçek Docker'a karşı testleri (echo kopyaları; test imajı sonra silinir)
 	$(COMPOSE) --profile test run --rm --build hub-test; status=$$?; \
 	docker rmi mshub-hub:test >/dev/null; docker image prune -f >/dev/null; exit $$status
+
+install-skill: ## mshub skill'ini bu PC'nin Claude oturumlarına kur (~/.claude/skills/mshub)
+	mkdir -p "$(HOME)/.claude/skills/mshub"
+	cp mshub-cli/skill/SKILL.md "$(HOME)/.claude/skills/mshub/SKILL.md"

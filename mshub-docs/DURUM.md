@@ -4,12 +4,20 @@ Son güncelleme: 2026-12-22
 
 ## Aktif faz
 
-**Faz 6: hunyuan3d öğesi** ✅ (2026-12-22). Commit ve sonraki adım kullanıcı onayı bekliyor.
-Faz 7 bir havuz: oradan bir iş yeni bir faza taşınmadan başlanmaz.
+**Faz 7: durum göstergesi + agent skill'i** ✅ (2026-12-22), commit `v0.0.8`. Sonraki
+adım kullanıcı onayı bekliyor. Bekleyen işler 04'ün sonundaki havuzda; oradan bir iş bir faza
+taşınmadan başlanmaz.
 
 ## Son yapılan
 
-- **Faz 6 bitti (2026-12-22), commit bekliyor** — ayrıntı:
+- **Faz 7 bitti, commit `v0.0.8` (2026-12-22)** — ayrıntı:
+  [04-yol-haritasi.md](04-yol-haritasi.md#faz-7--durum-göstergesi--agent-skilli) Sonuç.
+  - Hub katalog yanıtında `availability` (karar 0011); çıplak `mshub` ve `ls` her öğeyi
+    yeşil `hazır` / turuncu `açılabilir` / kırmızı `açılamaz` ve gerekçesiyle gösterir.
+  - `mshub-cli/skill/SKILL.md` + `make install-skill`; yalnız skill'i okuyan bir agent
+    model adı verilmeden sam3'le maske çıkardı.
+  - `--json` yolları mutlak; terminal yokken ilerleme satır satır.
+- **Faz 6 bitti, commit `v0.0.7` (2026-12-22)** — ayrıntı:
   [04-yol-haritasi.md](04-yol-haritasi.md#faz-6--hunyuan3d-öğesi) Sonuç.
   - `services/hunyuan3d`: şekil Hunyuan3D-2.1, `--texture` ile doku 2.0 (karar 0010);
     torch 2.11.0+cu130, `custom_rasterizer` `sm_120` için ayrı aşamada derleniyor.
@@ -50,14 +58,16 @@ Faz 7 bir havuz: oradan bir iş yeni bir faza taşınmadan başlanmaz.
 
 ## Sıradaki adım
 
-1. Kullanıcı onayıyla Faz 6 commit'i (`v0.0.7`). Sonra Faz 7 havuzundan bir iş seçilip
-   yeni bir faza taşınır.
+1. Kullanıcı havuzdan bir iş seçer; iş yeni bir faza taşınıp başlanır.
 
 ## Ertelenen
 
-- Git remote ve CI işi — kullanıcı kararı (2026-12-21): remote açılınca (Faz 7 havuzunda).
+- Git remote ve CI işi — kullanıcı kararı (2026-12-21): remote açılınca (04, havuz).
 
 ## Dikkat
+
+- Skill'in kaynağı `mshub-cli/skill/SKILL.md`; değişince `make install-skill`. Yeni bir yetenek
+  türü (video, ses…) eklenince skill açıklamasındaki örneklere de eklenir (06).
 
 - `hunyuan3d` iki upstream commit'ine (2.1 `82920d6`, 2.0 `f8db630`) ve `transformers<5`'e
   bağlı (karar 0010, 06). Biri değişirse şekil ve doku birlikte canlı denenir; torch

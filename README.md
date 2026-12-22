@@ -30,6 +30,8 @@ cp .env.example .env                        # host yollarını düzenle
 make build                                  # hub'ı derle + ayağa kaldır
 uv tool install --editable ./mshub-cli      # mshub komutu
 setx MSHUB_URL http://127.0.0.1:7700        # bir kez; sonra yeni terminal aç
+make install-skill                          # Claude oturumları mshub'ı bulsun (isteğe bağlı)
+mshub                                       # durum: ● hazır · ● açılabilir · ● açılamaz
 ```
 
 Hub: `http://127.0.0.1:7700` (yalnız localhost).

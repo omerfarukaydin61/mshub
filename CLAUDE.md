@@ -25,7 +25,7 @@ altındadır; bu dosya yalnız çalıştırma özetidir. Her oturumda:
 |---|---|---|---|
 | `mshub-docs` | tek kaynak belgeler | markdown | — |
 | `mshub-hub` | katalog, derleme, yaşam döngüsü, GPU hakemliği, işler, boşta toplama; Docker'la konuşan tek süreç | Python 3.12 / FastAPI + docker SDK | compose servisi, `127.0.0.1:${MSHUB_HUB_PORT}` |
-| `mshub-cli` | `mshub` komutu; hub'ın ince HTTP istemcisi | Python / httpx2 + rich | host'a `uv tool install` |
+| `mshub-cli` | `mshub` komutu; hub'ın ince HTTP istemcisi; agent skill'i (`skill/`) | Python / httpx2 + rich | host'a `uv tool install` |
 | `services/echo` | CPU test öğesi; worker sözleşmesinin referansı | Python / FastAPI | hub oluşturur |
 | `services/sam3` | SAM 3.1 segmentasyonu (GPU) | Python / PyTorch 2.10 cu128 (karar 0009) | hub oluşturur |
 | `services/hunyuan3d` | görüntü → 3B: şekil Hunyuan3D-2.1, doku 2.0 (GPU) | Python / PyTorch (karar 0010) | hub oluşturur |
@@ -73,6 +73,7 @@ cd mshub-hub && uv sync && uv run pytest
 cd services/echo && uv sync && uv run pytest
 cd mshub-cli && uv sync && uv run pytest     # taklit hub'a (httpx2 MockTransport) karşı
 uv tool install --editable ./mshub-cli       # host'taki mshub komutu; MSHUB_URL kullanıcı env'i
+make install-skill                           # mshub-cli/skill/SKILL.md → ~/.claude/skills/mshub (agent'lar için)
 ```
 
 Manifest biçimi değişirse: model (`mshub-hub/src/mshub_hub/manifest.py`) + `make schema` +

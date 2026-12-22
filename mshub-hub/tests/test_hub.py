@@ -179,6 +179,61 @@ def test_apps_evicted_only_with_evict(client, backend):
     assert entry_states(client) == {"big-a": "ready"}
 
 
+def _availability(client) -> dict[str, tuple[str, str | None]]:
+    return {
+        i["name"]: (i["availability"]["status"], i["availability"]["reason"])
+        for i in client.get("/api/catalog").json()
+    }
+
+
+def test_availability_cold_catalog(client):
+    a = _availability(client)
+    assert a["echo"] == ("startable", "ilk çalıştırmada derlenir")
+    assert a["weighted"] == ("blocked", "ağırlık yok → mshub info weighted")
+    assert a["mounted"][0] == "startable"
+    assert a["broken"] == ("blocked", "manifest geçersiz → mshub info broken")
+    detail = client.get("/api/catalog/big-a").json()["availability"]
+    assert detail == {"status": "startable", "reason": "ilk çalıştırmada derlenir"}
+
+
+def test_availability_follows_the_arbiter(client):
+    assert client.post("/api/entries/big-a/start", json={}).json()["state"] == "ready"
+    a = _availability(client)
+    assert a["big-a"] == ("ready", None)
+    assert a["big-b"] == ("startable", "boştaki big-a durur; ilk çalıştırmada derlenir")
+
+    client.app.state.sup.runtime["big-a"].state = "busy"
+    a = _availability(client)
+    assert a["big-a"] == ("ready", "iş yapıyor; yeni iş sıraya girer")
+    assert a["big-b"] == ("blocked", "VRAM yok; tutan: big-a 10 GB")
+    client.app.state.sup.release("big-a")
+
+    assert client.post("/api/entries/gui/start", json={"evict": True}).json()["state"] == "ready"
+    a = _availability(client)
+    assert a["gui"] == ("ready", None)
+    assert a["big-a"] == ("blocked", "VRAM yok; --evict gui uygulamasını durdurur")
+    assert a["echo"][0] == "startable"  # CPU öğesi VRAM'e bakmaz
+
+
+def test_availability_after_failed_start(client, workers):
+    workers.unhealthy_polls["mshub-slow"] = 10**6
+    assert client.post("/api/entries/slow/start", json={}).status_code == 409
+    assert _availability(client)["slow"] == ("blocked", "son açılış başarısız → mshub logs slow")
+
+
+def test_availability_missing_mount(make_client):
+    with make_client(mounts={}) as client:
+        assert _availability(client)["mounted"] == ("blocked", "host yolu tanımlı değil (.env)")
+
+
+def test_availability_larger_than_budget(make_client):
+    with make_client(vram_budget_gb=5) as client:
+        assert _availability(client)["big-a"] == (
+            "blocked",
+            "VRAM bütçeden büyük (10 > 5 GB)",
+        )
+
+
 def test_entry_larger_than_budget(make_client):
     with make_client(vram_budget_gb=5) as client:
         response = client.post("/api/entries/big-a/start", json={})

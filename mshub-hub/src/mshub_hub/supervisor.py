@@ -52,6 +52,10 @@ def _noop(state: str, message: str) -> None:
     pass
 
 
+def _availability(status: str, reason: str | None) -> dict[str, str | None]:
+    return {"status": status, "reason": reason}
+
+
 def container_name(entry: str) -> str:
     return f"mshub-{entry}"
 
@@ -136,6 +140,55 @@ class Supervisor:
 
     def vram_used(self) -> float:
         return sum(rt.vram_gb for rt in self.runtime.values() if rt.state in ACTIVE)
+
+    def availability(self, m: Manifest, built: bool) -> dict[str, str | None]:
+        """Düz bir `run` / `start` şu an ne yapar (kararlar/0011): `ready` hemen işler,
+        `startable` soğuk başlatır, `blocked` kabul hatasıyla döner. Yan etkisizdir."""
+        rt = self.runtime.get(m.name)
+        state = rt.state if rt is not None else None
+        if state == "busy":
+            return _availability("ready", "iş yapıyor; yeni iş sıraya girer")
+        if state == "ready":
+            return _availability("ready", None)
+        if state == "error":
+            return _availability("blocked", f"son açılış başarısız → mshub logs {m.name}")
+        if state == "starting":
+            return _availability("startable", "açılıyor")
+        try:
+            self._check_weights(m)
+            self._resolve_mounts(m)
+        except HubError as exc:
+            reason = {
+                "weights_missing": f"ağırlık yok → mshub info {m.name}",
+                "mount_missing": "host yolu tanımlı değil (.env)",
+            }[exc.code]
+            return _availability("blocked", reason)
+        try:
+            victims = self._plan(m, evict=False)
+        except HubError:
+            return _availability("blocked", self._vram_reason(m))
+        notes = ["duruyor"] if state == "stopping" else []
+        if victims:
+            notes.append(f"boştaki {', '.join(victims)} durur")
+        if not built:
+            notes.append("ilk çalıştırmada derlenir")
+        return _availability("startable", "; ".join(notes) or None)
+
+    def _vram_reason(self, m: Manifest) -> str:
+        budget = self.settings.vram_budget_gb
+        if m.vram_gb > budget:
+            return f"VRAM bütçeden büyük ({m.vram_gb:g} > {budget:g} GB)"
+        try:
+            victims = self._plan(m, evict=True)
+        except HubError:
+            holders = [
+                f"{rt.name} {rt.vram_gb:g} GB"
+                for rt in self.runtime.values()
+                if rt.state in ACTIVE and rt.vram_gb > 0 and rt.name != m.name
+            ]
+            return f"VRAM yok; tutan: {', '.join(holders)}"
+        apps = [name for name in victims if self.runtime[name].kind == "app"]
+        return f"VRAM yok; --evict {', '.join(apps)} uygulamasını durdurur"
 
     def ps(self) -> dict[str, Any]:
         now = self.clock()

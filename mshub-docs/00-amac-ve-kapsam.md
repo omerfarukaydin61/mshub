@@ -11,9 +11,9 @@ boş kalır.
 
 ## Sistemin işleri
 
-1. **Katalog ve yardım.** `mshub ls`, mevcut her model ve servisi tek satırlık açıklaması
-   ve durumuyla listeler: derlenmemiş / derlenmiş / çalışıyor / boşta, ağırlıklar var ya
-   da eksik. `mshub info <ad>` tam yardımı basar: ne yaptığı, her parametrenin tipi ve
+1. **Katalog ve yardım.** `mshub` (ya da `mshub ls`), mevcut her model ve servisi tek
+   satırlık açıklaması ve renkli durumuyla listeler: yeşil hazır (açık), turuncu açılabilir
+   (soğuk başlar), kırmızı açılamaz (ağırlık, VRAM ya da bağlama yok) ve gerekçesi. `mshub info <ad>` tam yardımı basar: ne yaptığı, her parametrenin tipi ve
    varsayılanı, çıktılar, örnekler, VRAM ihtiyacı ve ağırlıkların nereden geldiği.
 2. **Modelde tek seferlik çıkarım.** Herhangi bir klasörden
    `mshub run sam3 --image street.jpg --prompt "car"`:

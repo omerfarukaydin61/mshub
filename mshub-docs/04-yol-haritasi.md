@@ -18,7 +18,9 @@
 | 4 | sam3 öğesi | ✅ |
 | 5 | comfyui öğesi | ✅ |
 | 6 | hunyuan3d öğesi | ✅ |
-| 7 | Ertelenmiş işler | ⬜ |
+| 7 | Durum göstergesi + agent skill'i | ✅ |
+
+Bekleyen işler fazların dışında, sondaki [havuzda](#bekleyen-işler-havuz) durur.
 
 ---
 
@@ -465,7 +467,7 @@ node'larıyla açar ([kararlar/0008](kararlar/0008-comfyui-mevcut-klasor.md)).
 
 **Bitti sayılma kriteri**
 - Örnek bir görüntüden üretilen şekil GLB'si Blender'da açılır.
-- Doku adımı ya çalışır ya da gerekçesi yazılarak Faz 7'ye taşınır.
+- Doku adımı ya çalışır ya da gerekçesi yazılarak havuza taşınır.
 
 **Sonuç:** (2026-12-22) Bitti kriterlerinin ikisi de sağlandı: şekil GLB'si Blender 5.2'de
 açıldı; doku adımı çalışıyor.
@@ -490,13 +492,57 @@ açıldı; doku adımı çalışıyor.
   - `expandable_segments` boyamanın ayrılmış tepesini 13,7'den 11,5 GB'a indirdi;
   - hub'ın `hf download` ipucu birden çok desende `--include`'u tekrarlamıyordu (hf ikinci
     değeri dosya adı sayar) → düzeltildi, test eklendi.
-- Faz 7'ye: hub'da çalışan öğeyi derleyince eski imajla devam etmesi; ortak taban imaj fikri.
+- Havuza: hub'da çalışan öğeyi derleyince eski imajla devam etmesi; ortak taban imaj fikri.
 
 ---
 
-## Faz 7 — Ertelenmiş işler
+## Faz 7 — Durum göstergesi + agent skill'i
 
-Bekleyen işler havuzu; bitti kriteri yok. Bir iş yapılmadan önce gerçek bir faza taşınır.
+**Eklendi (kullanıcı isteği, 2026-12-22):** `mshub` bir modelin GPU'da hazır mı, alınabilir
+mi, alınamaz mı olduğunu renkle göstersin; başka agent'lar mshub'ı bir skill'le bulsun.
+
+**Amaç:** `mshub` yazınca her öğenin şu an çalışıp çalışamayacağı bir bakışta görünür; bu
+PC'deki her Claude oturumu bir model işini mshub'la yapar.
+
+**Görevler**
+- [x] Hub: katalog yanıtında `availability` (`ready` · `startable` · `blocked` + gerekçe);
+      VRAM kararı hakemin tahliye planından, yan etkisiz
+      ([kararlar/0011](kararlar/0011-durum-hub-hesaplar.md)); 5 yeni birim testi (hub 83).
+- [x] CLI: `ls` tablosunda renkli nokta + gerekçe (ayrı ağırlık sütunu kalktı); çıplak
+      `mshub` durum tablosu, VRAM satırı ve komut ipucu; `info` / `docs` aynı etiketi yazar;
+      CLI 35 test.
+- [x] Skill: `mshub-cli/skill/SKILL.md`; `make install-skill` onu `~/.claude/skills/mshub/`'a
+      kopyalar; açık Claude oturumları yeniden başlatmadan görür.
+- [x] Belgeler: 00, 02 (erişilebilirlik), 03 §4–5, 06, CLAUDE.md, README'ler; havuz numarasız
+      "Bekleyen işler" oldu (faz numaraları kaymasın diye).
+
+**Bitti sayılma kriteri**
+- Canlı hub'da üç renk de doğru gerekçeyle görülür (hazır model, kapalı model, ağırlığı ya da
+  VRAM'i olmayan öğe).
+- Yalnız skill'i okuyan yeni bir agent, model adı verilmeden istenen bir işi mshub'la yapar.
+
+**Sonuç:** (2026-12-22) Bitti kriterlerinin ikisi de sağlandı.
+- Canlı hub'da üç renk doğru gerekçeyle görüldü:
+  - hiçbir şey açık değilken dört öğe de `açılabilir`;
+  - sam3 açıkken sam3 `hazır`, hunyuan3d ve comfyui `açılabilir — boştaki sam3 durur`;
+  - comfyui açıkken sam3 ve hunyuan3d `açılamaz — VRAM yok; --evict comfyui uygulamasını
+    durdurur`. Düz `mshub start sam3` o an gerçekten `4` ile döndü.
+- Skill denemesi: bu oturumun bağlamını görmeyen bir agent'a yalnız skill'in yolu ve "bu
+  görüntüdeki penguenin maskesini çıkar" verildi. `mshub` → `mshub info sam3` →
+  `mshub run sam3 … --json` yolunu kendisi izledi; çıkış `0`, soğuk ~29 sn, 1 maske.
+- Agent'ın bulduğu eksikler aynı fazda giderildi:
+  - `--json` yolları göreli ve `\` ayraçlıydı → mutlak, `/` ayraçlı;
+  - terminal yokken ilerleme hiç basılmıyordu → durum değişiminde bir satır;
+  - skill renge dayanıyordu → etiketlere; `--out`'un açılması, model seçiminde etiketler.
+- Skill `~/.claude/skills/mshub/`'a kopyalanınca açık Claude oturumlarının listesine
+  yeniden başlatmadan düştü.
+- Testler: hub 83, CLI 36 (önceki 78 / 33).
+
+---
+
+## Bekleyen işler (havuz)
+
+Fazlara girmemiş işler; bitti kriteri yok. Bir iş yapılmadan önce bir faza taşınır.
 
 - SAM 3 video segmentasyonu / takibi.
 - `facebook/sam3` ile nokta ve tek nesne kutusu istemi (karar 0009'da 3.1'de yok).

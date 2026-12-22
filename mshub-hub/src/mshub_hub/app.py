@@ -50,6 +50,16 @@ def _form_bool(value: Any, name: str) -> bool:
     raise HubError("bad_params", f"{name}: true/false bekleniyor, gelen {value!r}", "", 400)
 
 
+def _invalid(name: str, error: str | None) -> dict[str, Any]:
+    reason = f"manifest geçersiz → mshub info {name}"
+    return {
+        "name": name,
+        "state": "invalid",
+        "error": error,
+        "availability": {"status": "blocked", "reason": reason},
+    }
+
+
 def _safe_filename(filename: str | None, fallback: str) -> str:
     name = PurePosixPath((filename or "").replace("\\", "/")).name
     return fallback if name in ("", ".", "..") else name
@@ -120,8 +130,9 @@ def create_app(
         for name, entry in catalog.refresh().items():
             m = entry.manifest
             if m is None:
-                out.append({"name": name, "state": "invalid", "error": entry.error})
+                out.append(_invalid(name, entry.error))
                 continue
+            built = m.image in images
             weights = catalog.weights(m)
             out.append(
                 {
@@ -131,7 +142,8 @@ def create_app(
                     "title": m.title,
                     "summary": m.summary,
                     "tags": m.tags,
-                    "state": sup.state_of(name, m, m.image in images),
+                    "state": sup.state_of(name, m, built),
+                    "availability": sup.availability(m, built),
                     "weights": (
                         "n/a"
                         if not weights
@@ -150,11 +162,13 @@ def create_app(
         entry = catalog.get(name)
         m = entry.manifest
         if m is None:
-            return {"name": name, "state": "invalid", "error": entry.error}
+            return _invalid(name, entry.error)
         built = await asyncio.to_thread(request.app.state.backend.image_exists, m.image)
+        sup: Supervisor = request.app.state.sup
         return {
             **m.model_dump(mode="json"),
-            "state": request.app.state.sup.state_of(name, m, built),
+            "state": sup.state_of(name, m, built),
+            "availability": sup.availability(m, built),
             "weights": [w.to_dict() for w in catalog.weights(m)],
             "image": m.image,
             "idle_seconds": m.idle_seconds,

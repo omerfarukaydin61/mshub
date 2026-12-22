@@ -39,19 +39,40 @@ def _cell(text: Any) -> str:
 
 # ── katalog ──────────────────────────────────────────────────────────────────
 
+# Hub'ın `availability.status`'u (kararlar/0011): düz bir `run` / `start` şu an ne yapar.
+AVAILABILITY = {
+    "ready": ("green", "hazır"),
+    "startable": ("orange1", "açılabilir"),
+    "blocked": ("red", "açılamaz"),
+}
+LEGEND = "  ".join(f"[{color}]●[/] {label}" for color, label in AVAILABILITY.values())
+
+
+def availability_text(entry: dict[str, Any]) -> str:
+    """`açılabilir — boştaki sam3 durur` (düz metin; markdown ve tablo ortak)."""
+    a = entry["availability"]
+    label = AVAILABILITY[a["status"]][1]
+    return f"{label} — {a['reason']}" if a.get("reason") else label
+
+
+def _availability_cell(entry: dict[str, Any]) -> str:
+    a = entry["availability"]
+    color, label = AVAILABILITY[a["status"]]
+    cell = f"[{color}]● {label}[/]"
+    return f"{cell} [dim]{escape(a['reason'])}[/]" if a.get("reason") else cell
+
 
 def catalog_table(entries: list[dict[str, Any]]) -> Table:
     table = Table(box=None, pad_edge=False, header_style="bold")
-    for column in ("Ad", "Tür", "Durum", "Ağırlık", "VRAM", "Özet"):
+    for column in ("Ad", "Tür", "Durum", "VRAM", "Özet"):
         table.add_column(column, overflow="fold")
     for e in entries:
+        status = _availability_cell(e)
         if e.get("state") == "invalid":
             error = escape(str(e.get("error", "")))
-            table.add_row(e["name"], "—", "[red]invalid[/]", "—", "—", f"[red]{error}[/]")
+            table.add_row(e["name"], "—", status, "—", f"[red]{error}[/]")
             continue
-        weights = {"missing": "[yellow]eksik[/]", "present": "var", "n/a": "—"}[e["weights"]]
-        summary = escape(e["summary"])
-        table.add_row(e["name"], e["kind"], e["state"], weights, vram(e["vram_gb"]), summary)
+        table.add_row(e["name"], e["kind"], status, vram(e["vram_gb"]), escape(e["summary"]))
     return table
 
 
@@ -126,7 +147,7 @@ def entry_md(entry: dict[str, Any], level: int = 1) -> str:
     facts = [
         f"tür: {entry['kind']}",
         f"sürüm: {entry['version']}",
-        f"durum: {entry['state']}",
+        f"durum: {availability_text(entry)}",
         f"VRAM: {vram(entry.get('vram_gb'))}",
         f"boşta süresi: {duration(entry.get('idle_seconds'))}",
     ]

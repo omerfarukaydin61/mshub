@@ -135,8 +135,8 @@ OpenAPI'yi `/openapi.json`'da da sunar. Hatalar: `{"code": "<kod>", "error": "<m
 | Yöntem ve yol | Amaç | Cevap |
 |---|---|---|
 | `GET /healthz` | hub ayakta | `200 {"status":"ok","version":…}` |
-| `GET /api/catalog` | tüm öğeler | `[{name, kind, version, title, summary, tags, state, weights: "present"\|"missing"\|"n/a", vram_gb}]`; geçersiz manifest: `{name, state: "invalid", error}` |
-| `GET /api/catalog/{name}` | tek öğe | tam manifest + `state`, `weights` (`[{repo, present, command}]`, `command` = `hf download …`), `image`, `idle_seconds` |
+| `GET /api/catalog` | tüm öğeler | `[{name, kind, version, title, summary, tags, state, availability, weights: "present"\|"missing"\|"n/a", vram_gb}]`; geçersiz manifest: `{name, state: "invalid", error, availability}` |
+| `GET /api/catalog/{name}` | tek öğe | tam manifest + `state`, `availability`, `weights` (`[{repo, present, command}]`, `command` = `hf download …`), `image`, `idle_seconds` |
 | `POST /api/entries/{name}/build` | imajı derle (`?clean=true` önce öğeyi durdurur ve adlandırılmış volume'larını siler) | `202 {"job_id"}` — derleme sonucu olmayan bir iştir (`kind: "build"`); `message` son derleme satırıdır |
 | `POST /api/entries/{name}/start` | ayakta olmasını sağla (gerekirse derler); gövde isteğe bağlı `{"keep": "30m", "evict": bool, "wait": bool}` | `200 {"state", "url"}` (`url` yalnız uygulamalarda dolu) — `ready` olunca döner |
 | `POST /api/entries/{name}/stop` | konteyneri durdur ve kaldır (`busy` ise `409 entry_busy`) | `200 {"state"}` (`built`) |
@@ -146,6 +146,10 @@ OpenAPI'yi `/openapi.json`'da da sunar. Hatalar: `{"code": "<kod>", "error": "<m
 | `GET /api/jobs/{id}` | iş durumu | `{id, entry, kind, state, message, error, params, files, created_at, started_at, finished_at, result_size}` |
 | `GET /api/jobs/{id}/result` | sonuç | `application/zip` (`done` olana kadar `404 no_result`) |
 | `DELETE /api/jobs/{id}` | kuyruktaki işi iptal et / bitmiş işi sonucuyla sil | `200 {"deleted": bool, "job"}`; çalışan iş `409 job_running` |
+
+`availability` = `{"status": "ready"|"startable"|"blocked", "reason": <metin | null>}`: düz
+bir `run` / `start` (`--evict` ve `--wait` olmadan) şu an ne yapar (02, kararlar/0011).
+VRAM kararı hakemin tahliye planından gelir; yan etkisizdir.
 
 Hata kodları (`code`) ve CLI çıkış kodu (§5):
 
@@ -164,7 +168,8 @@ Hata kodları (`code`) ve CLI çıkış kodu (§5):
 ## 5. CLI yüzü (kullanıcı → CLI)
 
 ```
-mshub ls [--tag T]                       katalog tablosu
+mshub                                    durum tablosu (ls) + komut ipucu; yardım: mshub --help
+mshub ls [--tag T]                       katalog tablosu: renkli durum + gerekçe, VRAM satırı
 mshub info <ad>                          tam yardım (manifestten) + ağırlık durumu
 mshub run <ad> [--<param> D …] [--out DİZİN] [--keep SÜRE] [--evict] [--wait] [--json]
 mshub run <ad> --help                    öğenin parametreleri bayrak olarak
@@ -177,6 +182,8 @@ mshub build <ad> [--clean]
 mshub docs [--out DOSYA]                 bütün katalog tek markdown yardım belgesi (vars. stdout)
 ```
 
+- Durum noktası hub'ın `availability`'sidir: yeşil `hazır`, turuncu `açılabilir`, kırmızı
+  `açılamaz`; gerekçe yanında. `info` ve `docs` aynı etiketi `durum:` satırında yazar.
 - Hub adresi host'taki `MSHUB_URL` kullanıcı env'inden gelir; varsayılanı yoktur, tanımlı
   değilse CLI `2` ile çıkar ve nasıl tanımlanacağını yazar.
 - `run` bayrakları parametre tiplerinden kurulur: `bool` → `--<ad>` / `--no-<ad>`; `enum` →
@@ -197,9 +204,11 @@ mshub docs [--out DOSYA]                 bütün katalog tek markdown yardım be
 - Çıkış kodları: `0` tamam, `2` kullanım / hatalı parametre, `3` hub'a ulaşılamıyor
   (ipucu: `make up`), `4` kabul hatası (ağırlık, VRAM, bağlama), `5` iş başarısız,
   `130` Ctrl+C. Hub hata kodlarının eşlemesi §4'teki tabloda.
-- İlerleme ve hatalar stderr'e, sonuçlar stdout'a. `--json` stdout'a
+- İlerleme ve hatalar stderr'e, sonuçlar stdout'a. Terminalde ilerleme tek satırlık bir
+  göstergedir; terminal yoksa (boru, agent) her durum değişiminde bir satır basılır
+  (derleme satırları hariç). `--json` stdout'a
   `{"job": <iş durumu nesnesi>, "out": <klasör | null>, "files": [<yollar>]}` basar
-  (ASCII'ye kaçışlı); iş başarısızsa da basılır.
+  (ASCII'ye kaçışlı; yollar mutlak, `/` ayraçlı); iş başarısızsa da basılır.
 
 ## 6. Docker kuralları
 

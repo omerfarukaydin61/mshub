@@ -39,6 +39,7 @@ from mshub_cli.errors import (
 from mshub_cli.output import extract
 from mshub_cli.params import build_parser, collect
 from mshub_cli.render import (
+    LEGEND,
     catalog_table,
     common_flags_md,
     docs_md,
@@ -93,6 +94,11 @@ def _shown(path: Path) -> str:
         return str(path)
 
 
+def _absolute(path: Path) -> str:
+    """`--json` yolları: mutlak, `/` ayraçlı (PowerShell de Git Bash de açar)."""
+    return path.resolve().as_posix()
+
+
 def _entry(ctx: Ctx, name: str) -> dict[str, Any]:
     entry = ctx.client.get(f"/api/catalog/{name}")
     if entry.get("state") == "invalid":
@@ -116,6 +122,10 @@ def wait_job(ctx: Ctx, job_id: str, label: str) -> dict[str, Any]:
     """
     started = time.monotonic()
     delay = min(FIRST_POLL_S, ctx.poll_s)
+    # Terminal yoksa (boru, agent) gösterge çizilmez: durum değişince bir satır basılır.
+    # Derleme satırları basılmaz; yalnız derlemeye geçiş.
+    lines = not ctx.err.is_terminal
+    last: tuple[str, str] | None = None
     try:
         with ctx.err.status(Text(f"{label}: gönderildi")) as status:
             while True:
@@ -124,7 +134,12 @@ def wait_job(ctx: Ctx, job_id: str, label: str) -> dict[str, Any]:
                     return job
                 message = f" — {job['message']}" if job.get("message") else ""
                 elapsed = time.monotonic() - started
-                status.update(Text(f"{label}: {job['state']}{message} ({elapsed:.0f} sn)"))
+                text = f"{label}: {job['state']}{message} ({elapsed:.0f} sn)"
+                status.update(Text(text))
+                key = (job["state"], "" if job["state"] == "building" else message)
+                if lines and key != last:
+                    ctx.err.print(Text(text))
+                    last = key
                 ctx.sleep(delay)
                 delay = min(delay * POLL_GROWTH, ctx.poll_s)
     except KeyboardInterrupt:
@@ -153,7 +168,8 @@ def _build(ctx: Ctx, name: str, clean: bool) -> None:
 # ── komutlar ─────────────────────────────────────────────────────────────────
 
 
-def cmd_ls(ctx: Ctx, tag: str | None) -> int:
+def cmd_ls(ctx: Ctx, tag: str | None, hint: bool = False) -> int:
+    """`hint`: çıplak `mshub` — tablonun altına komut ipucu."""
     entries = sorted(ctx.client.get("/api/catalog"), key=lambda e: e["name"])
     if tag:
         entries = [e for e in entries if tag in e.get("tags", [])]
@@ -161,6 +177,13 @@ def cmd_ls(ctx: Ctx, tag: str | None) -> int:
         ctx.err.print("eşleşen öğe yok" if tag else "katalog boş")
         return EXIT_OK
     ctx.out.print(catalog_table(entries))
+    ctx.out.print()
+    ctx.out.print(f"{LEGEND}   [dim]{vram_line(ctx.client.get('/api/ps'))}[/]")
+    if hint:
+        ctx.out.print(
+            "[dim]komutlar: mshub --help · bir öğenin yardımı: mshub info <ad> · "
+            "bütün katalog: mshub docs[/]"
+        )
     return EXIT_OK
 
 
@@ -234,7 +257,8 @@ def cmd_run(ctx: Ctx, argv: list[str]) -> int:
     if ns.json:
         print(
             json.dumps(
-                {"job": job, "out": str(target), "files": [str(p) for p in written]}, indent=2
+                {"job": job, "out": _absolute(target), "files": [_absolute(p) for p in written]},
+                indent=2,
             )
         )
         return EXIT_OK
@@ -362,6 +386,8 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _dispatch(ctx: Ctx, argv: list[str], args: argparse.Namespace | None) -> int:
+    if not argv:
+        return cmd_ls(ctx, None, hint=True)
     if args is None:
         return cmd_run(ctx, argv[1:])
     match args.command:
@@ -408,11 +434,9 @@ def main(
     err = Console(stderr=True, highlight=False, soft_wrap=True)
     parser = _parser()
     try:
-        if not argv:
-            parser.print_help()
-            return EXIT_USAGE
         # `run`'ın bayrakları öğenin manifestinden gelir; onu cmd_run ayrıştırır.
-        args = None if argv[0] == "run" else parser.parse_args(argv)
+        # Çıplak `mshub` durum tablosudur (kararlar/0011); yardım `mshub --help`.
+        args = None if not argv or argv[0] == "run" else parser.parse_args(argv)
         base_url = env.get("MSHUB_URL", "").strip()
         if not base_url:
             raise CliError(

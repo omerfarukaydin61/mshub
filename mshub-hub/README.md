@@ -15,7 +15,7 @@ imajdaki docker CLI + buildx derler (BuildKit).
 | `manifest.py`, `schema.py` | manifest modeli, doğrulayıcı, JSON Schema |
 | `catalog.py` | `services/*/mshub.yaml` keşfi (mtime ile yeniden yükleme), ağırlık varlığı |
 | `docker_backend.py` | Docker'a tek kapı: derleme (CLI), çalıştırma, loglar, volume'lar |
-| `supervisor.py` | öğe durumu, başlatma + sağlık, VRAM hakemi ve LRU tahliye, boşta toplama, sahiplenme |
+| `supervisor.py` | öğe durumu ve erişilebilirliği (kararlar/0011), başlatma + sağlık, VRAM hakemi ve LRU tahliye, boşta toplama, sahiplenme |
 | `jobs.py`, `params.py` | iş kuyruğu (öğe başına FIFO), worker'a iletme, sonuç saklama, parametre doğrulama |
 | `app.py` | HTTP API'si (03 §4) |
 

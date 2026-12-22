@@ -47,7 +47,7 @@ Seçilmeyenler:
 
 - 2.1 dokusu: 21 GB resmi gereksinim karta sığmaz; `bpy==4.0` Python'u 3.10'a bağlar.
 - 2.0 şekli: 2.1'in şekli karta sığıyor ve daha yeni; 2.0 şekli yalnız hız gerekirse
-  (turbo) Faz 7'de düşünülür.
+  (turbo) bekleyen işler havuzunda düşünülür.
 
 ## Sonuç
 

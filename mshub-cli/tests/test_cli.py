@@ -25,8 +25,8 @@ def test_no_url(cli):
 def test_help_needs_no_hub(cli):
     code, out, _ = cli("ls", "--help", env={})
     assert code == 0 and "--tag" in out
-    code, out, _ = cli(env={})
-    assert code == 2 and "komutlar" in out
+    code, out, _ = cli("--help", env={})
+    assert code == 0 and "komutlar" in out
 
 
 def test_hub_unreachable(capsys):
@@ -54,12 +54,31 @@ def test_ls(cli):
     assert code == 0
     for name in ("echo", "typed", "sam", "gui", "broken"):
         assert name in out
-    assert "eksik" in out  # sam'ın ağırlığı
     assert "[type=literal]" in out  # hata metni markup sanılmadı
+    rows = {line.split()[0]: line for line in out.splitlines() if line.strip()}
+    assert "● hazır iş yapıyor" in rows["typed"]
+    assert "● açılabilir" in rows["echo"]
+    assert "● açılabilir ilk çalıştırmada derlenir" in rows["gui"]
+    assert "● açılamaz ağırlık yok → mshub info sam" in rows["sam"]
+    assert "● açılamaz manifest geçersiz" in rows["broken"]
+    assert "● hazır  ● açılabilir  ● açılamaz" in out and "VRAM: 0 / 15 GB" in out
+    assert "mshub --help" not in out
     code, out, _ = cli("ls", "--tag", "deneme")
     assert "typed" in out and "echo" not in out
     code, _, stderr = cli("ls", "--tag", "yok")
     assert code == 0 and "eşleşen öğe yok" in stderr
+
+
+def test_bare_mshub_is_the_status_board(cli):
+    code, out, _ = cli()
+    assert code == 0
+    assert "● açılamaz" in out and "VRAM: 0 / 15 GB" in out
+    assert "komutlar: mshub --help" in out
+
+
+def test_bare_mshub_needs_the_hub(cli):
+    code, _, stderr = cli(env={})
+    assert code == 2 and "MSHUB_URL" in stderr
 
 
 def test_info(cli):
@@ -187,15 +206,22 @@ def test_run_usage_errors(cli, hub, tmp_path):
     assert hub.submitted == []
 
 
-def test_run_json(cli):
-    code, out, _ = cli("run", "echo", "--json")
+def test_run_json(cli, tmp_path):
+    code, out, _ = cli("run", "echo", "--out", "sonuc", "--json")
     assert code == 0
     data = json.loads(out)
     assert data["job"]["state"] == "done"
-    assert sorted(p.replace("\\", "/").rsplit("/", 1)[-1] for p in data["files"]) == [
-        "a.txt",
-        "result.json",
-    ]
+    root = (tmp_path / "sonuc").resolve().as_posix()
+    assert data["out"] == root  # agent başka dizinden de okuyabilsin: mutlak, `/` ayraçlı
+    assert sorted(data["files"]) == [f"{root}/files/a.txt", f"{root}/result.json"]
+
+
+def test_run_progress_lines_without_terminal(cli, hub):
+    hub.script = ["queued", "building", "building", "starting", "running", "running", "done"]
+    code, _, stderr = cli("run", "echo")
+    assert code == 0
+    progress = [line for line in stderr.splitlines() if line.startswith("echo: ")]
+    assert [line.split()[1] for line in progress] == ["queued", "building", "starting", "running"]
 
 
 def test_run_job_errors_map_to_exit_codes(cli, hub):

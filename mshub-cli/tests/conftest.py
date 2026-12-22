@@ -41,6 +41,7 @@ ECHO = {
     "ui": None,
     "examples": [{"cmd": "mshub run echo --msg merhaba", "help": "Yalnız mesaj"}],
     "state": "built",
+    "availability": {"status": "startable", "reason": None},
     "image": "mshub-echo:0.1.0",
     "idle_seconds": 120,
 }
@@ -51,6 +52,8 @@ TYPED = {
     "title": "typed",
     "summary": "Bütün parametre tipleri.",
     "tags": ["deneme"],
+    "state": "busy",
+    "availability": {"status": "ready", "reason": "iş yapıyor; yeni iş sıraya girer"},
     "params": [
         {"name": "image", "type": "file", "required": True, "default": None, "help": "Görüntü"},
         {"name": "count", "type": "int", "required": False, "default": None, "help": ""},
@@ -78,6 +81,7 @@ SAM = {
     "gpu": True,
     "vram_gb": 8,
     "state": "absent",
+    "availability": {"status": "blocked", "reason": "ağırlık yok → mshub info sam"},
     "weights": [
         {"repo": "facebook/sam3", "present": False, "command": "hf download facebook/sam3"}
     ],
@@ -91,13 +95,19 @@ GUI = {
     "summary": "Arayüzlü uygulama.",
     "vram_gb": 8,
     "state": "absent",
+    "availability": {"status": "startable", "reason": "ilk çalıştırmada derlenir"},
     "params": [],
     "examples": [],
     "ui": {"host_port": 18188, "path": "/"},
     "idle_seconds": None,
 }
 
-BROKEN = {"name": "broken", "state": "invalid", "error": "kind: 'model' ya da 'app' [type=literal]"}
+BROKEN = {
+    "name": "broken",
+    "state": "invalid",
+    "error": "kind: 'model' ya da 'app' [type=literal]",
+    "availability": {"status": "blocked", "reason": "manifest geçersiz → mshub info broken"},
+}
 
 
 def make_zip(files: dict[str, bytes]) -> bytes:
@@ -233,7 +243,17 @@ class FakeHub:
             if all(w["present"] for w in e["weights"])
             else "missing"
         )
-        keys = ("name", "kind", "version", "title", "summary", "tags", "state", "vram_gb")
+        keys = (
+            "name",
+            "kind",
+            "version",
+            "title",
+            "summary",
+            "tags",
+            "state",
+            "availability",
+            "vram_gb",
+        )
         return {**{k: e[k] for k in keys}, "weights": weights}
 
 
@@ -246,6 +266,7 @@ def hub() -> FakeHub:
 def cli(hub, capsys, tmp_path, monkeypatch):
     """`cli("ls")` → (çıkış kodu, stdout, stderr); bulunulan klasör tmp_path."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("COLUMNS", "200")  # testler içeriği denetler, satır kırmayı değil
     opened: list[str] = []
 
     def run(*argv: str, env: dict[str, str] | None = None) -> tuple[int, str, str]:

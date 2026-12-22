@@ -43,6 +43,12 @@ kurulum: `mshub-cli/src`'deki değişiklik yeniden kurmadan geçerlidir; bağım
 değişince komut yeniden çalıştırılır. `MSHUB_URL=http://127.0.0.1:7700` Windows kullanıcı
 env'idir (`setx`); yeni açılan terminaller görür.
 
+**Agent skill'i:** `make install-skill` `mshub-cli/skill/SKILL.md`'yi
+`~/.claude/skills/mshub/SKILL.md`'ye kopyalar; bu PC'deki Claude oturumları model işlerinde
+mshub'ı oradan bulur (yeniden başlatmadan görünür). Kaynak repodadır; skill değişince komut
+yeniden çalıştırılır. Yeni bir yetenek türü eklenince (ör. video, ses) skill açıklamasındaki
+örnek listesine de eklenir.
+
 ## Host yolları
 
 | Amaç | Yol | Env değişkeni |
