@@ -10,6 +10,8 @@ taşınmadan başlanmaz.
 
 ## Son yapılan
 
+- **Git remote açıldı (2026-12-22):** private GitHub reposu, `main` gönderildi. Repo SHA-256
+  nesne biçiminde (remote öyle açıldı); geçmiş çevrildi, içerik ve tarihler aynı.
 - **Repo başka PC'lere hazırlandı (2026-12-22):** kişisel yollar belgelerden çıktı, CUDA
   eklentileri RTX 20–50 için derleniyor, `.gitattributes` eklendi, ComfyUI yolları isteğe
   bağlı oldu (boşsa yalnız `comfyui` açılamaz); `sam3d` öğesinin kodu repoda, canlı denemesi
@@ -58,7 +60,6 @@ taşınmadan başlanmaz.
   - 75 birim + 7 entegrasyon testi yeşil; canlı hub'da sıcak echo gidiş-dönüşü 61–74 ms.
   - 03 netleşti: hata `code`'ları ve CLI çıkış eşlemesi, `ps` biçimi, imaj adı.
 - **Faz 1 bitti, commit `v0.0.2`; Faz 0 bitti, commit `v0.0.1` (2026-12-21).**
-  Remote şimdilik yok (kullanıcı kararı).
 
 ## Sıradaki adım
 
@@ -69,11 +70,12 @@ taşınmadan başlanmaz.
 
 ## Ertelenen
 
-- Git remote ve CI işi: remote private olacak (kullanıcı kararı, 2026-12-22); henüz açılmadı.
-  CI remote açılınca (04, havuz).
+- CI işi (04, havuz).
 
 ## Dikkat
 
+- Git reposu SHA-256 biçiminde: SHA-1 bir remote'a push edilemez; bunu desteklemeyen eski
+  git sürümleri ve araçlar repoyu açamaz.
 - Skill'in kaynağı `mshub-cli/skill/SKILL.md`; değişince `make install-skill`. Yeni bir yetenek
   türü (video, ses…) eklenince skill açıklamasındaki örneklere de eklenir (06).
 

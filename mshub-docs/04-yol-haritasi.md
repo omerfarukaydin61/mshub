@@ -585,8 +585,7 @@ Fazlara girmemiş işler; bitti kriteri yok. Bir iş yapılmadan önce bir faza 
   Gemma 4, LTX).
 - Hub'ı açan bir MCP sunucusu; Claude öğeleri araç olarak çağırabilsin.
 - Hub için küçük web paneli (katalog, ps, loglar).
-- Git remote (private; kullanıcı kararı, 2026-12-22) + bileşen başı CI işi (`hub/v*` tag'inde
-  imaj yayını) — remote açılınca.
+- Bileşen başı CI işi (`hub/v*` tag'inde imaj yayını).
 - Manifest tahminleri yerine ölçülen VRAM (konteyner başına `nvidia-smi` dağılımı).
 - Hub çalışmıyorsa CLI'ın onu kendisinin başlatması.
 - comfyui'nin `vram_gb: 14` değerini Wan 2.2 Animate iş akışını gerçekten çalıştırarak
